@@ -425,6 +425,17 @@ window.BP_CONFIG = {
   var $ = BP.$ = function (id) { return document.getElementById(id); };
   BP.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
   var esc = BP.esc;
+  /* يحوّل أي لينك في النص لرابط بيفتح في تاب جديد (بعد الهروب من HTML) */
+  BP.linkify = function (v) {
+    var s2 = BP.esc(String(v == null ? '' : v));
+    return s2.replace(/((?:https?:\/\/|www\.)[^\s<]+)/g, function (m) {
+      var tail = '';
+      var mt = m.match(/[.,;:!?)\]}»"'\u061F]+$/);
+      if (mt) { tail = mt[0]; m = m.slice(0, -tail.length); }
+      var href = /^www\./i.test(m) ? 'http://' + m : m;
+      return '<a href="' + href + '" target="_blank" rel="noopener noreferrer" style="color:var(--yt);text-decoration:underline;word-break:break-all">' + m + '</a>' + tail;
+    });
+  };
   BP.DAYS = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
   BP.tm = function (s) { var a = s.split(':').map(Number); return a[0] * 60 + a[1]; };
   BP.hh = function (m) { return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); };
@@ -521,7 +532,6 @@ window.BP_CONFIG = {
     var uid = BP.user.uid;
     if (!BP.isAdmin) { ['exam_subs', 'notifs', 'completions', 'bans'].forEach(function (c) { C[c] = C[c].filter(function (r) { return r.owner === uid; }); }); }
     BP.derive();
-    try { var cc0 = BP.campCur && BP.campCur(); if (cc0) await BP.loadJoiners(cc0._id); } catch (e) {}
     await BP.refreshLB();
     BP.fetchPhotos();
   };
@@ -535,7 +545,7 @@ window.BP_CONFIG = {
     var C = BP.C; cols = cols || ['scores', 'forum_posts', 'forum_replies'];
     await Promise.all(cols.map(async function (c) { try { C[c] = await BP.loadCol(c); } catch (e) {} }));
     if (!BP.isAdmin) { ['exam_subs', 'notifs', 'completions'].forEach(function (c) { if (C[c]) C[c] = C[c].filter(function (r) { return r.owner === BP.user.uid; }); }); }
-    BP.derive(); try { var cc1 = BP.campCur && BP.campCur(); if (cc1) await BP.loadJoiners(cc1._id); } catch (e) {} await BP.refreshLB(); BP.fetchPhotos();
+    BP.derive(); await BP.refreshLB(); BP.fetchPhotos();
   };
   BP.rows = function (col) { return (BP.C[col] || []).map(function (r) { return Object.assign({}, r.data, { _id: r.id, _owner: r.owner }); }); };
 
@@ -586,15 +596,11 @@ window.BP_CONFIG = {
     await BP.loadShared();
     if (!rec) await BP.flush();
   };
-  function withT(p, ms) { return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(new Error('TIMEOUT')); }, ms); })]); }
   BP.boot = async function () {
     if (BP.dbError) { BP.bootError = BP.dbError; BP.render(); return; }
-    BP.bootPending = true;
-    if (!BP.bootWd) { BP.bootWd = setInterval(function () { if (!BP.bootPending) { clearInterval(BP.bootWd); BP.bootWd = null; return; } if (BP.S) { try { BP.render(); } catch (e) {} } }, 1000); }
-    try { var u = await withT(BP.db.auth.current(), 12000); if (u) await withT(BP.afterSignIn(u), 30000); }
-    catch (e) { if (/TIMEOUT/.test(String(e && e.message)) && !BP.S) { BP.bootError = 'التحميل واقف على النت. حدّث الصفحة وجرّب تاني.'; } else if (!BP.S) { BP.bootError = 'تعذر الاتصال بالبيانات: ' + e.message; } else { console.error(e); } }
+    try { var u = await BP.db.auth.current(); if (u) await BP.afterSignIn(u); }
+    catch (e) { BP.bootError = 'تعذر الاتصال بالبيانات: ' + e.message; }
     BP.render();
-    if (BP.bootError && !BP.bootRetried && /واقف على النت/.test(BP.bootError)) { BP.bootRetried = true; setTimeout(function () { BP.bootError = null; BP.boot(); }, 2500); }
     if (BP.afterBoot) BP.afterBoot();
     (function () {
       var tries = 0;
@@ -856,7 +862,7 @@ window.BP_CONFIG = {
     nt.forEach(function (n) { promo.push('<div class="hint" style="margin:0 0 10px"><b>' + esc(n.title) + '</b><div>' + esc(n.body || '') + '</div><button class="chip" style="margin-top:8px" onclick="A.notifRead(\'' + n._id + '\')">تمام</button>' + (n.camp ? ' <button class="chip" style="margin-top:8px" onclick="A.notifRead(\'' + n._id + '\');BP.go(\'camp\')">افتح المعسكر</button>' : '') + '</div>'); });
     /* announcement */
     var an = BP.rows('announcements').filter(function (a) { return a.active !== false && !S.seen['an:' + a._id + ':' + (a.ts || 0)]; }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); })[0];
-    if (an) promo.push('<div class="card ann"><div class="kufi" style="color:var(--yt);margin-bottom:6px">إعلان: ' + esc(an.title) + '</div><div style="white-space:pre-wrap">' + esc(an.body || '') + '</div><div style="margin-top:10px"><button class="btn sm" onclick="A.annSeen(\'' + an._id + '\',' + (an.ts || 0) + ')">تمام</button></div></div>');
+    if (an) promo.push('<div class="card ann"><div class="kufi" style="color:var(--yt);margin-bottom:6px">إعلان: ' + esc(an.title) + '</div><div style="white-space:pre-wrap">' + BP.linkify(an.body || '') + '</div><div style="margin-top:10px"><button class="btn sm" onclick="A.annSeen(\'' + an._id + '\',' + (an.ts || 0) + ')">تمام</button></div></div>');
     try { (BP.barCands ? BP.barCands() : []).forEach(function (x) { promo.push(x); }); if (BP.schedPrompt) { var sp = BP.schedPrompt(); if (sp) promo.push(sp); } } catch (e) {}
     h += BP.goalBox();
     if (BP.campHome) h += BP.campHome();
@@ -1291,7 +1297,7 @@ window.BP_CONFIG = {
       return h + subs.map(function (s) { return '<button class="opt" onclick="A.libGo(\'' + s._id + '\')"><b>' + esc(s.title) + '</b><span class="mut">' + nodes.filter(function (n) { return n.parent === s._id; }).length + ' مراجعة</span></button>'; }).join('') + '<button class="btn ghost" onclick="A.libGo()">رجوع</button>';
     }
     if (!sn) { path = path.slice(0, 1); return BP.screens.library(); }
-    var all = nodes.filter(function (n) { return n.parent === sn._id && !n.hidden; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
+    var all = nodes.filter(function (n) { return n.parent === sn._id; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
     var teachers = []; all.forEach(function (r) { if (r.teacher && teachers.indexOf(r.teacher) < 0) teachers.push(r.teacher); });
     var plain = all.filter(function (r) { return !r.teacher; });
     var ti = path[2] != null ? parseInt(path[2], 10) : -1, tn = teachers[ti];
@@ -1347,7 +1353,7 @@ window.BP_CONFIG = {
       var dl = dayLabel(m.ts); if (dl !== last) { h += '<div class="fc-day"><span>' + dl + '</span></div>'; last = dl; }
       var nm = name(m.owner), col = COLORS[Math.abs(String(m.owner).split('').reduce(function (a, c) { return (a * 31 + c.charCodeAt(0)) | 0; }, 7)) % COLORS.length];
       h += '<div class="fc-row"><div class="fc-av" style="background:' + col + '">' + esc(Array.from((nm || '؟').trim())[0].toUpperCase()) + '</div><div class="fc-b"><div class="fc-n"><b>' + esc(nm) + '</b><small>' + tm(m.ts) + '</small></div>' +
-        (m.q ? '<div class="fc-q"><b>' + esc(m.q.name) + '</b><span>' + esc(m.q.text) + '</span></div>' : '') + '<div class="fc-t">' + esc(m.text) + '</div><div class="fc-a">' +
+        (m.q ? '<div class="fc-q"><b>' + esc(m.q.name) + '</b><span>' + esc(m.q.text) + '</span></div>' : '') + '<div class="fc-t">' + BP.linkify(m.text) + '</div><div class="fc-a">' +
         ((m.owner === BP.user.uid || BP.isAdmin) ? '<button class="fc-del" onclick="A.fDel(\'' + m.id + '\',\'' + m.kind + '\')">مسح</button>' : '') + '<button class="fc-rp" onclick="A.fQuote(\'' + m.id + '\',\'' + m.kind + '\')">ردّ</button></div></div></div>';
     });
     return h;
@@ -1502,7 +1508,7 @@ window.BP_CONFIG = {
       return '<h2 class="title">اختبار الكلمات</h2><p class="mut">سؤال ' + (wq.i + 1) + ' من ' + wq.list.length + '</p><div class="card" style="text-align:center"><div class="kufi" dir="ltr" style="font-size:28px;color:var(--y)">' + esc(cur.en) + '</div><p class="mut">اختار المعنى</p></div>' + opts.map(function (o, i) { return '<button class="opt ' + (wq.a !== null && o.en === id ? 'on' : '') + '" style="' + (wq.a === o.en && o.en !== id ? 'border-color:var(--red)' : '') + '" onclick="A.wAns(' + i + ')">' + esc(o.ar) + '</button>'; }).join('') + (wq.a !== null ? '<button class="btn" onclick="A.wNext()">' + (wq.i + 1 >= wq.list.length ? 'خلّصت' : 'التالي') + '</button>' : '') + '<p style="margin-top:14px"><button class="chip" onclick="A.wExit()">خروج</button></p>';
     }
     var t = wToday(), learned = Object.keys(w.items).length;
-    var row = function (x, tag) { return '<div class="blk"><div style="flex:1"><b dir="ltr" style="text-align:right">' + esc(x.en) + (tag ? '<span class="lab" style="background:var(--y)">' + tag + '</span>' : '') + '</b><span class="n">' + esc(x.ar) + (x.t ? ' - ' + esc(x.t) : '') + '</span></div></div>'; };
+    var row = function (x, tag) { return '<div class="blk"><div style="flex:1"><b dir="ltr" style="text-align:right">' + esc(x.en) + (tag ? '<span class="lab" style="background:var(--y)">' + tag + '</span>' : '') + '</b><span class="n">' + esc(x.ar) + ' - ' + esc(x.t) + '</span></div></div>'; };
     var h = '<h2 class="title">كلمات الإنجليزي</h2><p class="mut">10 كلمات جديدة كل يوم. المراجعات القديمة مش بتتحسب ضمن العشرة.</p>';
     if (wmsg) h += '<div class="hint" style="margin-bottom:14px">' + esc(wmsg) + '</div>';
     h += '<div class="hint" style="margin-bottom:14px">المنصة مش بتختار كلمات من عندها. الكلمات بتتضاف من المصادر المعتمدة.</div>';
@@ -1695,7 +1701,7 @@ window.BP_CONFIG = {
   var seen = null;
   BP.notify = function () {
     if (!window.Notification || Notification.permission !== 'granted') return;
-    var ids = {}; BP.rows('daily_tasks').forEach(function (t) { ids['t' + t._id] = 'مهمة جديدة: ' + t.title; }); BP.rows('exams').forEach(function (e) { ids['e' + e._id] = 'امتحان جديد: ' + e.title; }); if (BP.campList) BP.campList().forEach(function (c) { if (c.active !== false) ids['c' + c._id] = (/^\s*معسكر/.test(c.name) ? c.name : 'معسكر: ' + c.name); });
+    var ids = {}; BP.rows('daily_tasks').forEach(function (t) { ids['t' + t._id] = 'مهمة جديدة: ' + t.title; }); BP.rows('exams').forEach(function (e) { ids['e' + e._id] = 'امتحان جديد: ' + e.title; }); if (BP.campList) BP.campList().forEach(function (c) { if (c.active !== false) ids['c' + c._id] = 'معسكر: ' + c.name; });
     BP.rows('announcements').forEach(function (a) { if (a.active !== false) ids['a' + a._id + (a.ts || '')] = 'إعلان: ' + a.title; }); BP.rows('notifs').forEach(function (n) { if (!n.read) ids['n' + n._id] = n.title; });
     var store = JSON.parse(localStorage.getItem('bp:notified:' + BP.user.uid) || 'null');
     if (!store) { localStorage.setItem('bp:notified:' + BP.user.uid, JSON.stringify(Object.keys(ids))); return; }
@@ -1942,7 +1948,7 @@ window.BP_CONFIG = {
   async function campNotify(id, c) {
     var rows = (BP.C.scores || []).map(function (r) { return r.id; });
     var body = 'يوم ' + c.date.split('-').reverse().join('/') + ' من ' + c.from + ' لـ ' + c.to + '. ادخل وانضم.';
-    await Promise.all(rows.map(function (uid) { return BP.db.put('notifs', BP.uid('nt'), { title: (/^\s*معسكر/.test(c.name) ? c.name : 'معسكر: ' + c.name), body: body, camp: id, ts: Date.now(), read: false }, uid); }));
+    await Promise.all(rows.map(function (uid) { return BP.db.put('notifs', BP.uid('nt'), { title: 'معسكر: ' + c.name, body: body, camp: id, ts: Date.now(), read: false }, uid); }));
     return rows.length;
   }
   A.campAdd = async function () {
@@ -3025,19 +3031,7 @@ if (l <= 0) { clearInterval(tickT); finishRun(cur.ex, cur.run, { expired: true }
     if (pos < w) return { k: 'work', label: 'شغّال', n: k + 1, total: total, left: Math.min(w - pos, e - now), s: s, e: e };
     return { k: 'rest', label: 'شغّال', n: k + 1, total: total, left: Math.min(cy - pos, e - now), s: s, e: e };
   };
-  BP.loadJoiners = async function (id) {
-    try {
-      var rows = await BP.db.rpc('camp_joiners', { c: id });
-      if (!Array.isArray(rows)) return;
-      BP.C.cjoiners = BP.C.cjoiners || {};
-      BP.C.cjoiners[id] = rows.map(function (r) { return { id: r.uid, name: r.name }; });
-    } catch (e) { console.error(e); }
-  };
-  BP.campJoined = function (id) {
-    var m = (BP.C.cjoiners || {})[id];
-    if (m) return m;
-    return (BP.C.scores || []).filter(function (r) { return r.data && (r.data.cj || []).indexOf(id) >= 0; }).map(function (r) { return { id: r.id, name: r.data.name }; });
-  };
+  BP.campJoined = function (id) { return (BP.C.scores || []).filter(function (r) { return r.data && (r.data.cj || []).indexOf(id) >= 0; }).map(function (r) { return { id: r.id, name: r.data.name }; }); };
   function mine(id) { return (BP.S.camps || {})[id]; }
   BP.campCur = function () {
     var l = BP.campList().filter(function (c) { return c.active !== false && Date.now() < BP.campMs(c.date, c.to) + 20 * 60000; });
@@ -3053,7 +3047,7 @@ if (l <= 0) { clearInterval(tickT); finishRun(cur.ex, cur.run, { expired: true }
       '<div class="kufi" style="color:var(--yt);font-size:19px;margin:8px 0 2px">' + esc(c.name) + '</div><div class="mut">' + sub + '</div><div class="mut" style="font-size:12px;margin-top:2px">' + c.work + ' دقيقة مذاكرة + ' + c.rest + ' راحة - ' + BP.campHours(c) + '</div>' +
       '<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">' + (m ? '<span class="chip on">انضممت</span><button class="btn sm" onclick="BP.go(\'camp\')">' + (st.k === 'soon' ? 'التفاصيل' : 'ادخل المعسكر') + '</button>' : '<button class="btn sm" onclick="A.campJoin(\'' + c._id + '\')">انضم</button><button class="btn sm ghost" onclick="BP.go(\'camp\')">التفاصيل</button>') + '</div></div>';
   };
-  A.campJoin = function (id) { try { BP.db.rpc('camp_join', { c: id }).then(function () { return BP.loadJoiners ? BP.loadJoiners(id) : null; }).then(function () { BP.rerender(); }).catch(function () {}); } catch (e) {} try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} var S = BP.S; if (!S.camps) S.camps = {}; if (!S.camps[id]) S.camps[id] = { at: Date.now(), plan: '', done: {} }; BP.save(); BP.rerender(); };
+  A.campJoin = function (id) { try { BP.db.rpc('camp_join', { c: id }).catch(function () {}); } catch (e) {} try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) {} var S = BP.S; if (!S.camps) S.camps = {}; if (!S.camps[id]) S.camps[id] = { at: Date.now(), plan: '', done: {} }; BP.save(); BP.rerender(); };
   A.campLeave = function (id) { if (!confirm('تلغي انضمامك؟')) return; delete BP.S.camps[id]; BP.save(); BP.rerender(); };
   A.campPlan = function (id) { var m = mine(id), el = BP.$('cmpplan'); if (m && el) { m.plan = String(el.value || '').slice(0, 300); BP.save(); } };
   var PT_SESSION = 1, PT_BONUS = 3;
@@ -5244,49 +5238,7 @@ window.BP_CURR = {
   start();
 })();
 </script>
-<script>
-/* ١٦ — مكافأة أول ٥٠: شارة «من أول ٥٠» + قايمة في الرئيسية (المعسكر مجاني ليهم، مفيش أي كود خصم) */
-(function () {
-  if (!window.BP) return;
-  function esc2(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
-  function num(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
-  BP.first50 = function () {
-    var rows = (BP.C.scores || []).filter(function (x) { return x.data && x.data.name; });
-    return rows.slice(0, 50).map(function (x) { return { id: x.id, name: x.data.name }; });
-  };
-  BP.isFirst50 = function () {
-    var me = BP.user && BP.user.uid;
-    return !!me && BP.first50().some(function (x) { return x.id === me; });
-  };
-  var prevSet = BP.screens.settings;
-  if (prevSet) BP.screens.settings = function () {
-    var box = '';
-    try {
-      if (BP.isFirst50()) box = '<div class="card" style="border:2px solid var(--y)"><div style="display:flex;align-items:center;gap:10px">' +
-        '<span style="width:38px;height:38px;border-radius:50%;background:var(--y);color:#111;display:inline-flex;align-items:center;justify-content:center;font-size:17px">★</span>' +
-        '<div><b style="color:var(--yt)">من أول ٥٠</b><div class="mut" style="font-size:12px">إنت من أول ٥٠ طالب دخلوا المنصة — المعسكر مجاني ليك.</div></div></div></div>';
-    } catch (e) {}
-    var h = prevSet.apply(this, arguments);
-    if (box && h.indexOf('<h2 class="title">الإعدادات</h2>') > -1) return h.replace('<h2 class="title">الإعدادات</h2>', '<h2 class="title">الإعدادات</h2>' + box);
-    return box + h;
-  };
-  var prevHome = BP.screens.home;
-  if (prevHome) BP.screens.home = function () {
-    var box = '';
-    try {
-      var l = BP.first50(), n = l.length, mine = BP.isFirst50();
-      if (n) {
-        var names = l.slice(0, 6).map(function (x) { return esc2(x.name); }).join(' · ');
-        box = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="color:var(--yt)">أول ٥٠</b>' +
-          '<span class="mut" style="font-size:12px">' + num(n) + ' من ٥٠ — المعسكر مجاني ليهم</span></div>' +
-          '<div class="mut" style="font-size:12px;margin-top:8px;line-height:1.9">' + names + (n > 6 ? ' …' : '') + '</div>' +
-          (mine ? '<div class="mut" style="font-size:12px;margin-top:6px">إنت واحد منهم ✅</div>' : '') + '</div>';
-      }
-    } catch (e) { console.error(e); }
-    return box + prevHome.apply(this, arguments);
-  };
-})();
-</script>
+
 <script>
 /* مهمة اليوم أول حاجة خالص في الرئيسية */
 (function () {
@@ -5461,57 +5413,4 @@ window.BP_CURR = {
 })();
 </script>
 <script src="teamchat.js?v=2"></script>
-<script>
-/* ٢١ — عدّاد التوفير: لو كمّلت على نفس السرعة، هتخلص قبل الامتحان بكام يوم */
-(function () {
-  if (!window.BP || !BP.screens || !BP.screens.home) return;
-  function num(n) { return String(n).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); }
-  var EXAM = new Date(2027, 4, 1, 6, 0, 0); /* ١ مايو ٢٠٢٧ — ٦ الصبح */
-  function daysTo(dt) {
-    var n = new Date(), t0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
-    var e0 = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
-    var d = Math.round((e0.getTime() - t0.getTime()) / 86400000);
-    return d > 0 ? d : 0;
-  }
-  /* المتبقي من خطة الأيام + معدل الدقايق في اليوم + الأيام اللي محتاجها */
-  BP.saver = function () {
-    var P = BP.PRE, D = (BP.planGet() || {}).done || {};
-    var out = { left: 0, min: 0, perDay: 0, days: daysTo(EXAM), need: 0, save: 0, ok: false };
-    if (!P || !P.days || !P.days.length) return null;
-    var totMin = 0, totDays = 0;
-    P.days.forEach(function (day) {
-      var dmin = 0, any = false;
-      (day.it || []).forEach(function (x, ii) {
-        if (x[0] === 'راحة' || !(x[2] > 0)) return;
-        any = true; dmin += x[2];
-        if (!D['tkp|' + day.d + '|' + ii]) { out.left++; out.min += x[2]; }
-      });
-      if (any) { totMin += dmin; totDays++; }
-    });
-    out.perDay = totDays ? Math.round(totMin / totDays) : 0;
-    if (out.left && out.perDay) { out.need = Math.ceil(out.min / out.perDay); out.save = out.days - out.need; out.ok = true; }
-    return out;
-  };
-  var prev = BP.screens.home;
-  BP.screens.home = function () {
-    var box = '';
-    try {
-      var s = BP.saver();
-      if (s && s.ok) {
-        var line;
-        if (s.save > 0) line = 'لو كمّلت بنفس السرعة، هتخلص قبل الامتحان بـ <b style="color:var(--yt)">' + num(s.save) + '</b> يوم.';
-        else if (s.save === 0) line = 'لو كمّلت بنفس السرعة، هتخلص يوم الامتحان بالظبط.';
-        else line = 'بالسرعة دي محتاج <b>' + num(-s.save) + '</b> يوم زيادة عن الامتحان — زوّد شوية كل يوم.';
-        box = '<div class="card" style="border:1px dashed var(--k4)">' +
-          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
-          '<b style="color:var(--yt)">عدّاد التوفير</b>' +
-          '<span class="mut" style="font-size:12px">فاضلك ' + num(s.left) + ' مهمة · ' + num(Math.round(s.min / 60)) + ' ساعة</span></div>' +
-          '<div class="mut" style="font-size:13px;margin-top:8px;line-height:1.8">' + line +
-          '<br>فاضل ' + num(s.days) + ' يوم للامتحان، ومحتاج ' + num(s.need) + ' يوم على معدل ' + num(s.perDay) + ' دقيقة في اليوم.</div></div>';
-      }
-    } catch (e) {}
-    var h = prev.apply(this, arguments);
-    return box ? box + h : h;
-  };
-})();
-</script>
+
