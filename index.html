@@ -1165,9 +1165,11 @@ window.BP_CONFIG = {
     if (view.mode === 'pres') return practiceResult();
     h += '<h2 class="title">الامتحانات</h2><p class="mut">الاختياري بيتصحح فورًا. المقالي بيتصحح من الإدارة وبيجيلك إشعار.</p>';
     h += '<div class="card"><h3>امتحن نفسك</h3><p class="mut">10 أسئلة اختيارية عشوائية من بنك الأسئلة. من غير نقاط.</p><div style="margin-top:10px"><select id="pcs"><option value="">كل المواد</option>' + BP.subjectNames().map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('') + '</select></div><div style="margin-top:10px"><button class="btn sm" onclick="A.pracStart()">ابدأ</button></div></div>';
-    var shown = exs.filter(function (e) { return !e.quiz; });
+    var shown = exs.filter(function (e) { return !e.quiz; }).filter(BP.examVis);
     if (!shown.length) return h + '<div class="card mut">لسه مفيش امتحانات نازلة.</div>';
-    h += shown.map(function (e) {
+    var subOrder = [], bySub = {};
+    shown.forEach(function (e) { var k = e.sub || 'عام'; if (!bySub[k]) { bySub[k] = []; subOrder.push(k); } bySub[k].push(e); });
+    h += subOrder.map(function (sk) { return '<h3 style="font-size:15px;margin:20px 0 6px;color:var(--yt);border-bottom:1px solid var(--k4);padding-bottom:6px">' + esc(sk) + ' <span class="mut" style="font-size:12px">(' + bySub[sk].length + ')</span></h3>' + bySub[sk].map(function (e) {
       if (e.html) {
         var hs = mySub(e._id), hrun = (BP.S.runs || {})[e._id];
         var hl = hs ? (hs.noScore || hs.score == null ? 'اتسلّم' : 'الدرجة ' + hs.score + (hs.total ? ' من ' + hs.total : '')) : (hrun ? 'وقفت في النص، تقدر تكمل من نفس المكان' : '');
@@ -1177,7 +1179,7 @@ window.BP_CONFIG = {
       if (s) st = s.status === 'graded' ? 'الدرجة ' + BP.examTotal(s) + ' من ' + BP.examMax(s) : 'الاختياري ' + s.mcq + ' من ' + s.mcqMax + ' - المقالي لسه بيتصحح';
       var essays = s && s.status === 'graded' && (s.essays || []).length ? '<details style="margin-top:8px"><summary>تفاصيل المقالي</summary>' + s.essays.map(function (x, i) { return '<div class="hint">سؤال ' + (i + 1) + ': ' + x.score + ' من ' + x.max + (x.fb ? '<div>' + esc(x.fb) + '</div>' : '') + '</div>'; }).join('') + '</details>' : '';
       return '<div class="card"><h3>' + esc(e.title) + '</h3><p class="mut">' + esc(e.sub || '') + ' - ' + e.qs.length + ' سؤال' + (e.date ? ' - ' + e.date : '') + '</p>' + (s ? '<div class="hint">' + st + '</div>' + essays : (dft ? '<div class="hint">وقفت عند ' + Object.keys(dft.ans).length + ' من ' + e.qs.length + ' سؤال — تقدر تكمل من نفس المكان</div><div style="margin-top:10px"><button class="btn sm" onclick="A.exStart(\'' + e._id + '\')">استكمل الامتحان</button></div>' : '<div style="margin-top:10px"><button class="btn sm" onclick="A.exStart(\'' + e._id + '\')">ابدأ الامتحان</button></div>')) + '</div>';
-    }).join('');
+    }).join(''); }).join('');
     return h;
   };
 
@@ -1223,6 +1225,8 @@ window.BP_CONFIG = {
   BP.libBranches = function () { var r = []; BP.LIB_TREE.forEach(function (s) { if (!s.kids.length) r.push({ id: s.id, n: s.n }); s.kids.forEach(function (k) { r.push({ id: k.id, n: s.n + ' / ' + k.n }); }); }); return r; };
   /* a subject shows to a student only if it is core, or one of the student's own subjects (the specialty they picked). Admin has no subjects list, so sees all. */
   BP.libVis = function (n) { if (n && n.hidden) return false; var nm = BP.subjectNames(); return !nm.length || (BP.ALL_SUBJECTS || []).indexOf(n.title) < 0 || nm.indexOf(n.title) >= 0; };
+  /* الامتحان بيظهر للطالب لو مادته من مواده، أو لو مش من مواد المنصة المعروفة (زي «عام») */
+  BP.examVis = function (e) { var nm = BP.subjectNames(); return !nm.length || (BP.ALL_SUBJECTS || []).indexOf(e.sub) < 0 || nm.indexOf(e.sub) >= 0; };
   BP.libCore = ['اللغة العربية', 'التاريخ', 'اللغة الإنجليزية'];
   BP.subjBranches = function (sub) {
     var all = BP.libBranches().map(function (b) { return b.id; }).filter(function (id) { return /^bac-/.test(id); });
