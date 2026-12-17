@@ -6,6 +6,7 @@
   if (!BP || !A || !BP.screens) return;
   var esc = BP.esc;
   var chat = null, chatMax = 0, teamCode = '', chatErr = '', timer = null, sending = false, badgeN = 0;
+  var replyTo = null, emoOpen = false;
 
   function tmin(ts) {
     try {
@@ -67,24 +68,52 @@
     if (!v || sending) return;
     sending = true;
     try {
-      var r = await BP.db.rpc('team_chat_send', { body: v });
+      var r = await BP.db.rpc('team_chat_send', { body: v, reply_id: replyTo ? replyTo.id : null });
       if (r && r.ok === false) chatErr = r.e === 'empty' ? 'اكتب رسالة الأول.' : 'مش قادر أبعت دلوقتي.';
-      else { chatErr = ''; if (el) el.value = ''; }
+      else { chatErr = ''; if (el) el.value = ''; replyTo = null; }
     } catch (e) { chatErr = 'مش قادر أبعت، جرّب تاني.'; }
     sending = false;
     await loadChat(true);
   };
 
+  A.tmReply = function (id) {
+    var v = (BP.$('tmmsg') || {}).value || '';
+    if (!id) replyTo = null;
+    else {
+      var m = (chat || []).find(function (x) { return x.id === id; });
+      replyTo = m ? { id: m.id, n: m.n || 'طالب', t: String(m.b || '').slice(0, 60) } : null;
+    }
+    BP.rerender();
+    var t = BP.$('tmmsg'); if (t) { t.value = v; t.focus(); }
+  };
+  A.tmEmoTgl = function () { var v = (BP.$('tmmsg') || {}).value || ''; emoOpen = !emoOpen; BP.rerender(); var t = BP.$('tmmsg'); if (t) { t.value = v; t.focus(); } };
+  A.tmEmoAdd = function (e) { var t = BP.$('tmmsg'); if (!t) return; t.value = (t.value + e).slice(0, 1000); t.focus(); };
+  A.tmDel = async function (id) {
+    if (!confirm('تمسح الرسالة؟')) return;
+    try {
+      var r = await BP.db.rpc('team_chat_del', { msg_id: id });
+      if (r && r.ok === false) chatErr = r.e === 'denied' ? 'مش مسموح تمسح الرسالة دي.' : 'مش قادر أمسح دلوقتي.';
+      else chatErr = '';
+    } catch (e) { chatErr = 'مش قادر أمسح دلوقتي.'; }
+    await loadChat(true);
+  };
   function chatHtml() {
     var h = '<div class="card" style="margin-top:10px"><h3>شات الفريق</h3>';
     if (chatErr) h += '<div class="hint" style="margin-bottom:8px">' + esc(chatErr) + '</div>';
     h += '<div id="tmchat" style="max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px">';
     h += (chat && chat.length) ? chat.map(function (m) {
+      var q = m.rid ? '<div style="font-size:11px;opacity:.8;border-inline-start:3px solid currentColor;padding-inline-start:6px;margin-bottom:4px"><b>' + esc(m.rn || 'رسالة') + '</b>: ' + esc(m.rt || '') + '</div>' : '';
+      var acts = '<div style="display:flex;gap:6px;margin-top:4px;font-size:11px">' +
+        '<button class="chip" style="font-size:11px;padding:2px 8px" onclick="A.tmReply(' + m.id + ')">ردّ</button>' +
+        ((m.me || BP.isAdmin) ? '<button class="chip" style="font-size:11px;padding:2px 8px" onclick="A.tmDel(' + m.id + ')">مسح</button>' : '') + '</div>';
       return '<div style="align-self:' + (m.me ? 'flex-start' : 'flex-end') + ';max-width:85%;background:' + (m.me ? 'var(--yt)' : 'rgba(255,255,255,.07)') + ';color:' + (m.me ? '#111' : 'inherit') + ';padding:8px 10px;border-radius:12px">' +
-        '<div style="font-size:11px;opacity:.75;margin-bottom:2px">' + esc(m.me ? 'إنت' : (m.n || 'طالب')) + ' · ' + tmin(m.ts) + '</div>' +
-        '<div style="font-size:14px;white-space:pre-wrap;word-break:break-word">' + esc(m.b) + '</div></div>';
+        '<div style="font-size:11px;opacity:.75;margin-bottom:2px">' + esc(m.me ? 'إنت' : (m.n || 'طالب')) + ' · ' + tmin(m.ts) + '</div>' + q +
+        '<div style="font-size:14px;white-space:pre-wrap;word-break:break-word">' + BP.linkify(m.b) + '</div>' + acts + '</div>';
     }).join('') : '<div class="mut">لسه مفيش رسائل. ابدأ الكلام.</div>';
-    h += '</div><div style="display:flex;gap:8px;align-items:stretch"><input id="tmmsg" maxlength="1000" placeholder="اكتب رسالة لفريقك" style="flex:1;box-sizing:border-box;padding:12px;font-size:15px;min-height:46px"><button class="btn sm" style="min-height:46px" onclick="A.tmSay()">إرسال</button></div></div>';
+    h += '</div>';
+    if (replyTo) h += '<div style="font-size:12px;margin-bottom:6px;display:flex;justify-content:space-between;gap:8px"><span>رد على <b>' + esc(replyTo.n || 'طالب') + '</b>: ' + esc(replyTo.t || '') + '</span><a href="javascript:A.tmReply(0)">إلغاء</a></div>';
+    if (emoOpen) h += '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:6px">' + ['😀','😂','🔥','👍','💪','🤔','❤️','🙏','📚','✅'].map(function (e) { return '<button class="chip" style="font-size:16px;padding:2px 8px" onclick="A.tmEmoAdd(\'' + e + '\')">' + e + '</button>'; }).join('') + '</div>';
+    h += '<div style="display:flex;gap:8px;align-items:stretch"><button class="btn sm" style="min-height:46px" title="إيموجي" onclick="A.tmEmoTgl()">🙂</button><input id="tmmsg" maxlength="1000" placeholder="اكتب رسالة لفريقك" style="flex:1;box-sizing:border-box;padding:12px;font-size:15px;min-height:46px"><button class="btn sm" style="min-height:46px" onclick="A.tmSay()">إرسال</button></div></div>';
     return h;
   }
 
