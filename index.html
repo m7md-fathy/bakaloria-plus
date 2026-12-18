@@ -576,11 +576,39 @@ window.BP_CONFIG = {
     var active = NAV.some(function (n) { return n[0] === r; }) ? r : 'more';
     var unread = BP.rows('notifs').filter(function (n) { return !n.read; }).length;
     nav.innerHTML = S.onboarded ? NAV.map(function (n) { return '<button class="' + (active === n[0] ? 'on' : '') + '" onclick="BP.go(\'' + n[0] + '\')">' + n[1] + (n[0] === 'home' && unread ? '<span class="dot"></span>' : '') + '</button>'; }).join('') : '';
+    /* قبل ما نستبدل الصفحة: نحفظ مكان السكرول وقيم الخانات اللي الطالب/الأدمن كتبها */
+    var _sy = window.scrollY || document.documentElement.scrollTop || 0;
+    var _act = document.activeElement, _actId = _act && _act.id ? _act.id : null, _selStart = null, _selEnd = null;
+    try { if (_act && typeof _act.selectionStart === 'number') { _selStart = _act.selectionStart; _selEnd = _act.selectionEnd; } } catch (e) {}
+    var _snap = {};
+    try {
+      Array.prototype.forEach.call(main.querySelectorAll('input,textarea,select'), function (el) {
+        if (!el.id) return;
+        _snap[el.id] = { v: el.value, c: el.type === 'checkbox' ? !!el.checked : null };
+      });
+    } catch (e) {}
     main.innerHTML = typeof scr === 'function' ? scr() : scr.render();
+    try {
+      Object.keys(_snap).forEach(function (id) {
+        var el = document.getElementById(id); if (!el) return;
+        var s0 = _snap[id];
+        if (s0.c !== null) { el.checked = s0.c; return; }
+        if (!el.value && s0.v) el.value = s0.v;
+      });
+      if (_actId) {
+        var back = document.getElementById(_actId);
+        if (back && typeof back.focus === 'function') {
+          back.focus({ preventScroll: true });
+          if (_selStart !== null && typeof back.setSelectionRange === 'function') { try { back.setSelectionRange(_selStart, _selEnd); } catch (e) {} }
+        }
+      }
+    } catch (e) {}
     if (scr.after) scr.after();
-    window.scrollTo(0, 0);
+    /* رجّع السكرول لمكانه (مرتين: فورًا وبعد ما الصفحة تستقر) */
+    var _restore = function () { try { window.scrollTo(0, _sy); } catch (e) {} };
+    _restore(); requestAnimationFrame(_restore); setTimeout(_restore, 60);
   };
-  BP.rerender = function () { var y = window.scrollY; BP.render(); window.scrollTo(0, y); };
+  BP.rerender = function () { BP.render(); };
 
   BP.afterSignIn = async function (user) {
     BP.user = user;
@@ -1764,6 +1792,9 @@ window.BP_CONFIG = {
 /* "دخول الإدارة": code entry for students, panel for admins. The owner manages admins by one-time codes. */
 (function (BP) {
   var A = window.A, esc = BP.esc, tab = 'tasks', draft = null, grade = null, libSel = '', msg = '';
+  var gd = {};
+  function gdGet(k) { return gd[k] == null ? '' : String(gd[k]); }
+  A.gdSet = function (el) { if (el && el.id) gd[el.id] = el.value; };
   var TABS = [['tasks', 'المهام'], ['dash', 'لوحة المتابعة'], ['ann', 'الإعلانات'], ['msgs', 'الرسائل'], ['camp', 'المعسكر'], ['exams', 'الامتحانات'], ['grading', 'التصحيح'], ['lib', 'المكتبة'], ['sums', 'الملخصات'], ['words', 'الكلمات'], ['mod', 'المنتدى والحظر'], ['report', 'التقرير'], ['dq', 'سؤال النهاردة'], ['qaudio', 'الأسئلة والصوت'], ['team', 'الإدارة']];
   function val(id) { var e = BP.$(id); return e ? e.value : ''; }
   function put(c, id, d, owner) { return BP.db.put(c, id, d, owner || BP.user.uid); }
@@ -2188,16 +2219,18 @@ window.BP_CONFIG = {
       var ex = BP.rows('exams').find(function (e) { return e._id === r.data.exam; }) || { qs: [] };
       return '<div class="card"><h3>' + esc(r.data.name || stuName(r.owner)) + '</h3><div class="mut">' + esc(r.data.title) + ' - ' + BP.fmtTs(r.data.ts) + '</div>' + r.data.essays.map(function (e, i) {
         var q = (ex.qs || []).find(function (x) { return x.id === e.qid; }) || { text: r.data.html ? 'سؤال ' + e.qid : (r.data.dqq || '') };
-        return '<div style="margin-top:10px"><div class="mut">السؤال (' + e.max + ' درجة)</div><div style="white-space:pre-wrap">' + esc(q.text) + '</div><div class="hint" style="white-space:pre-wrap">' + esc(e.text || 'من غير إجابة') + '</div>' + (function () { var kk = (BP.C.exam_keys || []).find(function (x) { return x.id === r.data.exam; }), mm = kk && kk.data && kk.data.models && kk.data.models[e.qid]; return mm ? '<div class="hint" style="white-space:pre-wrap;border-inline-start:3px solid var(--yt);padding-inline-start:8px;margin-top:6px"><b>الإجابة النموذجية:</b>\n' + esc(mm) + '</div>' : ''; })() + '<div class="row"><div><label class="f">الدرجة</label><input type="number" min="0" max="' + e.max + '" id="gs_' + r.id + '_' + i + '"></div><div><label class="f">ملاحظة للطالب</label><input type="text" id="gf_' + r.id + '_' + i + '"></div></div></div>';
+        return '<div style="margin-top:10px"><div class="mut">السؤال (' + e.max + ' درجة)</div><div style="white-space:pre-wrap">' + esc(q.text) + '</div><div class="hint" style="white-space:pre-wrap">' + esc(e.text || 'من غير إجابة') + '</div>' + (function () { var kk = (BP.C.exam_keys || []).find(function (x) { return x.id === r.data.exam; }), mm = kk && kk.data && kk.data.models && kk.data.models[e.qid]; return mm ? '<div class="hint" style="white-space:pre-wrap;border-inline-start:3px solid var(--yt);padding-inline-start:8px;margin-top:6px"><b>الإجابة النموذجية:</b>\n' + esc(mm) + '</div>' : ''; })() + '<div class="row"><div><label class="f">الدرجة</label><input type="number" min="0" max="' + e.max + '" id="gs_' + r.id + '_' + i + '" value="' + esc(gdGet('gs_' + r.id + '_' + i)) + '" oninput="A.gdSet(this)"></div><div><label class="f">ملاحظة للطالب</label><input type="text" id="gf_' + r.id + '_' + i + '" value="' + esc(gdGet('gf_' + r.id + '_' + i)) + '" oninput="A.gdSet(this)"></div></div></div>';
       }).join('') + '<div style="margin-top:12px"><button class="btn sm" onclick="A.gradeSave(\'' + r.id + '\')">حفظ التصحيح وابعت إشعار</button></div></div>';
     }).join('');
   };
   A.gradeSave = async function (id) {
     var r = BP.C.exam_subs.find(function (x) { return x.id === id; }), d = r.data;
     for (var i = 0; i < d.essays.length; i++) {
-      var raw = val('gs_' + id + '_' + i); if (raw === '') { alert('حط درجة لكل سؤال'); return; }
+      var raw = (gd['gs_' + id + '_' + i] != null && String(gd['gs_' + id + '_' + i]).trim() !== '') ? String(gd['gs_' + id + '_' + i]).trim() : val('gs_' + id + '_' + i);
+      if (raw === '') { alert('حط درجة لكل سؤال'); return; }
       var s = +raw; if (!(s >= 0 && s <= d.essays[i].max)) { alert('الدرجة لازم تكون من 0 لـ ' + d.essays[i].max); return; }
-      d.essays[i].score = Math.round(s); d.essays[i].fb = val('gf_' + id + '_' + i).trim();
+      var _fb = gd['gf_' + id + '_' + i] != null ? String(gd['gf_' + id + '_' + i]) : val('gf_' + id + '_' + i);
+      d.essays[i].score = Math.round(s); d.essays[i].fb = String(_fb || '').trim();
     }
     d.status = 'graded'; d.gradedAt = Date.now();
     if (d.html && d.keyed) {
@@ -5494,5 +5527,5 @@ window.BP_CURR = {
   };
 })();
 </script>
-<script src="teamchat.js?v=2"></script>
+<script src="teamchat.js?v=3"></script>
 
