@@ -582,10 +582,10 @@ window.BP_CONFIG = {
     try { if (_act && typeof _act.selectionStart === 'number') { _selStart = _act.selectionStart; _selEnd = _act.selectionEnd; } } catch (e) {}
     var _snap = {};
     try {
-      Array.prototype.forEach.call(main.querySelectorAll('input,textarea,select'), function (el) {
-        if (!el.id) return;
-        _snap[el.id] = { v: el.value, c: el.type === 'checkbox' ? !!el.checked : null };
-      });
+      /* بس الخانة اللي المستخدم واقف فيها — مش كل الخانات، عشان النماذج اللي بتتفضى بعد الإرسال تفضل تتفضى */
+      if (_act && _act.id && main.contains(_act) && /^(INPUT|TEXTAREA|SELECT)$/.test(_act.tagName)) {
+        _snap[_act.id] = { v: _act.value, c: _act.type === 'checkbox' ? !!_act.checked : null };
+      }
     } catch (e) {}
     main.innerHTML = typeof scr === 'function' ? scr() : scr.render();
     try {
