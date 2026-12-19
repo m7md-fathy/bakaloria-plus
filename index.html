@@ -5686,3 +5686,118 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
 })();
 
 </script>
+
+<script>
+
+/* ================= امتحان النهاردة + أرشيف ================= */
+(function () {
+  var BP = window.BP; if (!BP) return;
+  var A = window.A = window.A || {};
+  function ar2(v) { var d = '٠١٢٣٤٥٦٧٨٩', o = '', x = String(v); for (var i = 0; i < x.length; i++) { var c = x.charAt(i); o += (c >= '0' && c <= '9') ? d.charAt(+c) : c; } return o; }
+  function cairoDay() {
+    try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+    catch (e) { var d = new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  }
+  function pretty(day) {
+    var m = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    var p = String(day || '').split('-'); if (p.length !== 3) return day;
+    return ar2(+p[2]) + ' ' + (m[(+p[1]) - 1] || '');
+  }
+  BP.dailyCfg = function () {
+    var rows = BP.rows('settings') || [], r = null;
+    for (var i = 0; i < rows.length; i++) if (rows[i]._id === 'daily_exam') { r = rows[i]; break; }
+    var d = (r && (r.v || r)) || {};
+    return { days: d.days || {} };
+  };
+  function exById(id) {
+    var L = BP.rows('exams') || [];
+    for (var i = 0; i < L.length; i++) if (L[i]._id === id && L[i].active !== false) return L[i];
+    return null;
+  }
+  BP.dailyToday = function () {
+    var cfg = BP.dailyCfg(), day = cairoDay(), id = cfg.days[day] || null, ex = id ? exById(id) : null;
+    if (ex && BP.examVis && !BP.examVis(ex)) ex = null;
+    return { day: day, id: id, ex: ex };
+  };
+  BP.dailyPast = function () {
+    var cfg = BP.dailyCfg(), day = cairoDay(), out = [];
+    Object.keys(cfg.days).forEach(function (d) {
+      if (d >= day) return;
+      var ex = exById(cfg.days[d]);
+      if (ex && (!BP.examVis || BP.examVis(ex))) out.push({ day: d, ex: ex });
+    });
+    out.sort(function (a, b) { return a.day < b.day ? 1 : -1; });
+    return out;
+  };
+  function submitted(ex) {
+    var uid = BP.user && BP.user.uid;
+    return (BP.C.exam_subs || []).some(function (x) { return x.id === ex._id + ':' + uid; });
+  }
+  function todayCard() {
+    var t = BP.dailyToday(), h = '<div class="card" style="border:1px solid var(--yt)">';
+    h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:var(--yt)">امتحان النهاردة</b><span class="mut">' + pretty(t.day) + '</span></div>';
+    if (!t.ex) h += '<div class="mut" style="margin-top:8px">مفيش امتحان النهاردة — كمّل مذاكرتك عادي.</div>';
+    else {
+      var done = submitted(t.ex);
+      h += '<div style="margin-top:8px"><b>' + BP.esc(t.ex.title) + '</b> <span class="mut">' + BP.esc(t.ex.sub || '') + (t.ex.minutes ? ' · ' + ar2(t.ex.minutes) + ' دقيقة' : '') + '</span></div>';
+      h += '<div style="margin-top:10px"><button class="btn sm" onclick="A.exOpen(\'' + t.ex._id + '\')">' + (done ? 'شوف نتيجتك' : 'ابدأ امتحان النهاردة') + '</button></div>';
+    }
+    var past = BP.dailyPast();
+    if (past.length) {
+      h += '<div class="mut" style="margin-top:14px;font-size:13px">امتحانات الأيام اللي فاتت</div>';
+      past.slice(0, 10).forEach(function (p) {
+        h += '<div class="blk"><div style="flex:1"><b>' + BP.esc(p.ex.title) + '</b><span class="n">' + pretty(p.day) + ' · ' + BP.esc(p.ex.sub || '') + '</span></div><button class="chip" onclick="A.exOpen(\'' + p.ex._id + '\')">افتح</button></div>';
+      });
+    }
+    return h + '</div>';
+  }
+  function adminCard() {
+    if (!BP.isAdmin) return '';
+    var cfg = BP.dailyCfg(), day = cairoDay();
+    var exs = (BP.rows('exams') || []).filter(function (e) { return e.active !== false && !e.quiz; }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    var h = '<div class="card" style="border-color:var(--yt)"><b style="color:var(--yt)">الأدمن — امتحان كل يوم</b>' +
+      '<div class="mut" style="font-size:13px;margin:6px 0">اختار تاريخ وامتحان، ويتفتح للطلاب تلقائيًا في اليوم ده، وبعد ما يعدّي يروح الأرشيف.</div>' +
+      '<label class="f">التاريخ</label><input type="date" id="dxDay" value="' + day + '">' +
+      '<label class="f">الامتحان</label><select id="dxEx">' + (exs.length ? exs.map(function (e) { return '<option value="' + BP.esc(e._id) + '">' + BP.esc(e.title) + (e.sub ? ' — ' + BP.esc(e.sub) : '') + '</option>'; }).join('') : '<option value="">مفيش امتحانات</option>') + '</select>' +
+      '<button class="btn" style="margin-top:12px" onclick="A.dailySet()">احفظ</button>';
+    var days = Object.keys(cfg.days).sort();
+    if (days.length) {
+      h += '<div class="mut" style="margin-top:14px;font-size:13px">المجدول:</div>';
+      days.forEach(function (d) {
+        var ex = exById(cfg.days[d]);
+        h += '<div class="blk"><div style="flex:1"><b>' + (d === day ? 'النهاردة — ' : '') + pretty(d) + '</b><span class="n">' + BP.esc(ex ? ex.title : 'امتحان مش موجود') + '</span></div><button class="chip" onclick="A.dailyDel(\'' + d + '\')">شيل</button></div>';
+      });
+    }
+    return h + '</div>';
+  }
+  A.dailySet = function () {
+    if (!BP.isAdmin) return;
+    var d = (document.getElementById('dxDay') || {}).value, ex = (document.getElementById('dxEx') || {}).value;
+    if (!d || !ex) { alert('اختار التاريخ والامتحان الأول'); return; }
+    var cfg = BP.dailyCfg(); cfg.days[d] = ex;
+    BP.db.put('settings', 'daily_exam', { days: cfg.days, ts: Date.now() })
+      .then(function () { alert('اتحفظ لـ ' + d); return BP.loadCol('settings'); })
+      .then(function () { BP.rerender(); })
+      .catch(function (e) { alert('الحفظ فشل: ' + (e && e.message || e)); });
+  };
+  A.dailyDel = function (d) {
+    if (!BP.isAdmin) return;
+    var cfg = BP.dailyCfg(); delete cfg.days[d];
+    BP.db.put('settings', 'daily_exam', { days: cfg.days, ts: Date.now() })
+      .then(function () { return BP.loadCol('settings'); })
+      .then(function () { BP.rerender(); })
+      .catch(function (e) { alert('فشل: ' + (e && e.message || e)); });
+  };
+  var oldHome = BP.screens.home;
+  if (oldHome) BP.screens.home = function () { return todayCard() + oldHome.apply(this, arguments); };
+  var oldExams = BP.screens.exams;
+  if (oldExams) BP.screens.exams = function () {
+    var x = oldExams.apply(this, arguments);
+    if (x.indexOf('<h2 class="title">الامتحانات</h2>') !== 0) return x;
+    var i = x.indexOf('</h2>');
+    var ins = todayCard() + adminCard();
+    return i < 0 ? ins + x : x.slice(0, i + 5) + ins + x.slice(i + 5);
+  };
+})();
+
+</script>
