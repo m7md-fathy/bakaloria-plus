@@ -1265,9 +1265,9 @@ window.BP_CONFIG = {
   BP.libLabel = function (id) { var r = null; BP.LIB_TREE.forEach(function (s) { if (s.id === id) r = s.n; s.kids.forEach(function (k) { if (k.id === id) r = s.n + ' / ' + k.n; }); }); return r; };
   BP.libBranches = function () { var r = []; BP.LIB_TREE.forEach(function (s) { if (!s.kids.length) r.push({ id: s.id, n: s.n }); s.kids.forEach(function (k) { r.push({ id: k.id, n: s.n + ' / ' + k.n }); }); }); return r; };
   /* a subject shows to a student only if it is core, or one of the student's own subjects (the specialty they picked). Admin has no subjects list, so sees all. */
-  BP.libVis = function (n) { if (n && n.hidden) return false; var nm = BP.subjectNames(); return !nm.length || (BP.ALL_SUBJECTS || []).indexOf(n.title) < 0 || nm.indexOf(n.title) >= 0; };
+  BP.libVis = function (n) { if (BP.isAdmin) return true; if (n && n.hidden) return false; var nm = BP.subjectNames(); return !nm.length || (BP.ALL_SUBJECTS || []).indexOf(n.title) < 0 || nm.indexOf(n.title) >= 0; };
   /* الامتحان بيظهر للطالب لو مادته من مواده، أو لو مش من مواد المنصة المعروفة (زي «عام») */
-  BP.examVis = function (e) { var nm = BP.subjectNames(); if (!nm.length) return true; var sub = e.sub || ''; if (!sub || sub === 'عام') return true; return nm.indexOf(sub) >= 0; };
+  BP.examVis = function (e) { if (BP.isAdmin) return true; var nm = BP.subjectNames(); if (!nm.length) return true; var sub = e.sub || ''; if (!sub || sub === 'عام') return true; return nm.indexOf(sub) >= 0; };
   BP.libCore = ['اللغة العربية', 'التاريخ', 'اللغة الإنجليزية'];
   BP.subjBranches = function (sub) {
     var all = BP.libBranches().map(function (b) { return b.id; }).filter(function (id) { return /^bac-/.test(id); });
@@ -2916,7 +2916,7 @@ if (l <= 0) { clearInterval(tickT); finishRun(cur.ex, cur.run, { expired: true }
     return h;
   }
   function aSummaries() {
-    var names = BP.subjectNames(), all = BP.rows('summaries') || [], mine = all.filter(function (s) { return names.indexOf(s.sub) >= 0; }), h = '';
+    var names = BP.subjectNames(), all = BP.rows('summaries') || [], mine = BP.isAdmin ? all : all.filter(function (s) { return names.indexOf(s.sub) >= 0; }), h = '';
     if (!all.length) return '<div class="mut">لسه مفيش ملخصات نازلة على المنصة.</div>';
     if (!mine.length) return '<div class="mut">فيه ' + all.length + ' ملخص على المنصة، بس مفيش منهم في موادك (' + esc(names.join(' - ')) + ').</div>' +
       '<div style="margin-top:10px"><button class="btn sm ghost" onclick="BP.go(\'summaries\')">كل الملخصات</button></div>';
@@ -2926,8 +2926,8 @@ if (l <= 0) { clearInterval(tickT); finishRun(cur.ex, cur.run, { expired: true }
   }
   function aLibrary() {
     var names = BP.subjectNames(), nodes = BP.rows('lib_nodes') || [], h = '', seen = {};
-    var subs = nodes.filter(function (n) { return names.indexOf(n.title) >= 0 && (!BP.libVis || BP.libVis(n)); });
-    var tr = BP.S.track ? 'bac-' + BP.S.track : '', mineSubs = subs.filter(function (n) { return n.parent === tr; }); if (mineSubs.length) subs = mineSubs;
+    var subs = nodes.filter(function (n) { return (BP.isAdmin || names.indexOf(n.title) >= 0) && (!BP.libVis || BP.libVis(n)); });
+    var tr = BP.S.track ? 'bac-' + BP.S.track : '', mineSubs = subs.filter(function (n) { return n.parent === tr; }); if (!BP.isAdmin && mineSubs.length) subs = mineSubs;
     h += '<div class="mut" style="margin-bottom:4px">فيديوهات ومراجعات في المكتبة</div>';
     subs.forEach(function (s) {
       var revs = nodes.filter(function (n) { return n.parent === s._id; }), vids = revs.filter(function (r) { return r.video; }).length;
