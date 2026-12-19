@@ -1756,7 +1756,7 @@ window.BP_CONFIG = {
 
   /* ---- More ---- */
   BP.screens.more = function () {
-    var items = [['forum', 'المنتدى'], ['plan', 'خطتي'], ['duas', 'أدعية المذاكرة'], ['arena', 'المتصدرين'], ['words', 'احفظ 10 كلمات'], ['camp', 'المعسكر'], ['weekly', 'تقريرك الأسبوعي'], ['focus', 'وضع التركيز'], ['summaries', 'الملخصات'], ['calendar', 'التقويم'], ['badges', 'الشارات والمكافآت'], ['guide', 'دليل الاستخدام'], ['invite', 'ادعُ أصحابك'], ['subjects', 'موادك'], ['settings', 'الإعدادات'], ['admin', 'دخول الإدارة']];
+    var items = [['forum', 'المنتدى'], ['plan', 'جدول الكامب'], ['duas', 'أدعية المذاكرة'], ['arena', 'المتصدرين'], ['words', 'احفظ 10 كلمات'], ['camp', 'المعسكر'], ['weekly', 'تقريرك الأسبوعي'], ['focus', 'وضع التركيز'], ['summaries', 'الملخصات'], ['calendar', 'التقويم'], ['badges', 'الشارات والمكافآت'], ['guide', 'دليل الاستخدام'], ['invite', 'ادعُ أصحابك'], ['subjects', 'موادك'], ['settings', 'الإعدادات'], ['admin', 'دخول الإدارة']];
     return '<h2 class="title">المزيد</h2>' + items.map(function (i) { return '<button class="opt" onclick="BP.go(\'' + i[0] + '\')"><b>' + i[1] + '</b></button>'; }).join('') + '<div style="margin:10px 0 14px"><button class="btn ghost" style="width:100%" onclick="A.shareLink()">شارك المنصة</button></div>' + '<div class="mut" style="text-align:center;margin-top:10px"><a href="' + (window.BP_CONFIG.botUrl || '#') + '" target="_blank" rel="noopener noreferrer">بوت التليجرام</a></div>';
   };
   function pushB64(k) { var p = '='.repeat((4 - k.length % 4) % 4), b = (k + p).replace(/\-/g, '+').replace(/_/g, '/'), r = new Uint8Array(atob(b).split('').map(function (c) { return c.charCodeAt(0); })); return r; }
@@ -4277,7 +4277,6 @@ window.BP_CURR = {
   };
   /* كارت في الرئيسية */
   var oldHome = BP.screens.home;
-  if (oldHome) { BP.screens.home = function () { var x = oldHome.apply(this, arguments); return card() + x; }; }
   /* خطة محمد كبيانات أولية (أول مرة بس) */
   BP.planSeed = function () {
     if (!(BP.isOwner || BP.isAdmin)) return;
@@ -5531,3 +5530,131 @@ window.BP_CURR = {
 </script>
 <script src="teamchat.js?v=3"></script>
 
+
+<script>
+/* ================= جدول الكامب الديناميكي — ٣٢ يوم (د. حنين محمد) ================= */
+(function () {
+  var BP = window.BP; if (!BP) return;
+  var A = window.A = window.A || {};
+var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية القوة.. سمّي الله وابدئي!","tasks":[{"s":"history","l":"تاريخ","t":"بناء الدولة المصرية واستمرارها عبر التاريخ ⭐","u":"الوحدة الأولى • الدرس 1"},{"s":"english","l":"إنجليزي","t":"Unit 1 • Lessons 1+2","u":"Social Media and Self-Image • Exploring Modern Lifestyles"}]},{"n":2,"wd":"الأحد","dt":"20 ديسمبر","q":"ثابتة ومكملة.. كل خطوة تقربك للهدف!","tasks":[{"s":"arabic","l":"عربي","t":"النصوص: العلم بين القانون والضمير + الخُلق جوهر الفضيلة ⭐","u":"النص 1 و 2"}]},{"n":3,"wd":"الإثنين","dt":"21 ديسمبر","q":"دخلنا في الجد.. كمّلي بحماس!","tasks":[{"s":"history","l":"تاريخ","t":"الدولة المصرية القديمة ومقاومة الاحتلال ⭐","u":"الوحدة الأولى • الدرس 2"},{"s":"english","l":"إنجليزي","t":"Unit 1 • Lessons 3+4 + Writing","u":"Whose Responsibility Is It? • Understanding Mental Health • Writing Unit 1"}]},{"n":4,"wd":"الثلاثاء","dt":"22 ديسمبر","q":"النحو في الجيب بإذن الله!","tasks":[{"s":"arabic","l":"عربي","t":"الأسماء الخمسة + الممنوع من الصرف ⭐","u":"نحو الترم"}]},{"n":5,"wd":"الأربعاء","dt":"23 ديسمبر","q":"أنتِ قدها وقدود!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 1 • Grammar كاملة ⭐","u":""},{"s":"arabic","l":"عربي","t":"القصة: الفصل 1 و 2","u":"حكايات الغريب • عودة الروح"}]},{"n":6,"wd":"الخميس","dt":"24 ديسمبر","q":"تركيز عالي.. مفيش وقت يضيع!","tasks":[{"s":"history","l":"تاريخ","t":"التحولات الكبرى في مصر (العصر الوسيط + العصر الحديث) ⭐","u":"الوحدة الأولى • الدرسين 3 و 4"},{"s":"arabic","l":"عربي","t":"الإملاء","u":"همزة القطع وألف الوصل • الهمزة المتوسطة والمتطرفة • التاء والهاء واللام القمرية والشمسية"}]},{"n":7,"wd":"الجمعة","dt":"25 ديسمبر","q":"عاش! مهمة كبيرة وهتنجزيها!","tasks":[{"s":"arabic","l":"عربي","t":"النحو القديم (الجزء الأول) ⭐","u":"علامات الإعراب • الجملة الفعلية والفاعل • الفعل اللازم والمتعدي والمفعول به • المبني للمجهول ونائب الفاعل • المفعول لأجله • الحال • الظرف • المفعول المطلق"}]},{"n":8,"wd":"السبت","dt":"26 ديسمبر","q":"","rest":1,"tasks":[]},{"n":9,"wd":"الأحد","dt":"27 ديسمبر","q":"راجعنا بنشاط وطاقة جديدة!","tasks":[{"s":"arabic","l":"عربي","t":"النصوص: العلم نور + التقنية وصناعة الرأي العام ⭐","u":"النص 3 و 4"}]},{"n":10,"wd":"الإثنين","dt":"28 ديسمبر","q":"التاريخ والإنجليزي معاكِ تمام!","tasks":[{"s":"history","l":"تاريخ","t":"سياسات الاحتلال بمصر + صمود الشعب المصري ومقاومة الاحتلال ⭐","u":"الوحدة الثانية • الدرسين 1 و 2"},{"s":"english","l":"إنجليزي","t":"Unit 2 • Lessons 1+2","u":"Screen Time and Young People • Creative Arts as Leisure Activities"}]},{"n":11,"wd":"الثلاثاء","dt":"29 ديسمبر","q":"خطوة بخطوة نحو التفوق!","tasks":[{"s":"arabic","l":"عربي","t":"النعت + البدل ⭐","u":"نحو الترم"}]},{"n":12,"wd":"الأربعاء","dt":"30 ديسمبر","q":"الإنجليزي سهل مع المذاكرة!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 2 • Lessons 3+4 + Writing","u":"Sport and Physical Activity • Not Exactly a Relaxing Day • Writing Unit 2"}]},{"n":13,"wd":"الخميس","dt":"31 ديسمبر","q":"قربنا نخلص الجدول الأول!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 2 • Grammar كاملة ⭐","u":""},{"s":"arabic","l":"عربي","t":"القصة: الفصل 3 و 4","u":"كفاح طيبة • الأرض"}]},{"n":14,"wd":"الجمعة","dt":"1 يناير","q":"أقوى مذاكرة النهاردة!","tasks":[{"s":"arabic","l":"عربي","t":"النحو القديم (الجزء الثاني) ⭐","u":"الجملة الاسمية • كان وأخواتها • كاد وأخواتها • إنّ وأخواتها • أسلوبا المدح والذم • الملحقات • كم الاستفهامية والخبرية"},{"s":"arabic","l":"عربي","t":"العطف","u":"نحو الترم"}]},{"n":15,"wd":"السبت","dt":"2 يناير","q":"آخر يوم مذاكرة في الجدول الأول!","tasks":[{"s":"history","l":"تاريخ","t":"ثورة 23 يوليو 1952 + الهوية الوطنية في مواجهة الاستعمار الجديد ⭐","u":"الوحدة الثانية • الدرسين 3 و 4"},{"s":"english","l":"إنجليزي","t":"Unit 3 • Lessons 1+2","u":"Sites of Memory • The Museum as a Storyteller"}]},{"n":16,"wd":"الأحد","dt":"3 يناير","q":"","rest":1,"tasks":[]},{"n":17,"wd":"الإثنين","dt":"4 يناير","q":"بداية الجدول الثاني بكل قوة!","tasks":[{"s":"arabic","l":"عربي","t":"النصوص: بين الذوق والعقل + أثر الكلمة وحفظ اللسان ⭐","u":"النص 5 و 6"}]},{"n":18,"wd":"الثلاثاء","dt":"5 يناير","q":"بداية سنة جديدة وإنجاز جديد!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 3 • Lessons 3+4 + Writing","u":"The Viral Past • Social Media and Historical Events • Writing Unit 3"}]},{"n":19,"wd":"الأربعاء","dt":"6 يناير","q":"مفيش مستحيل مع الاستمرارية!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 3 • Grammar كاملة ⭐","u":""}]},{"n":20,"wd":"الخميس","dt":"7 يناير","q":"البلاغة خطوة خطوة.. هتتقنيها!","tasks":[{"s":"arabic","l":"عربي","t":"البلاغة كلها (المقرر وغير المقرر) ⭐","u":"التشبيه • الاستعارة • الكناية • أنواع الصور الخيالية • المحسنات البديعية • الأسلوب الخبري • الأسلوب الإنشائي • الإيجاز • الإطناب • الموسيقى • الوحدة الفنية • العلاقات بين الجمل"}]},{"n":21,"wd":"الجمعة","dt":"8 يناير","q":"تركيزك هو سلاحك الأقوى!","tasks":[{"s":"history","l":"تاريخ","t":"حركات التحرر الوطني ضد الاحتلال (الفرنسي والإيطالي + البريطاني والإسباني) ⭐","u":"الوحدة الثالثة • الدرسين 1 و 2"},{"s":"english","l":"إنجليزي","t":"Unit 4 • Lessons 1+2","u":"Food Waste • More Than a Logo"}]},{"n":22,"wd":"السبت","dt":"9 يناير","q":"كمّلي.. فاضل القليل!","tasks":[{"s":"arabic","l":"عربي","t":"النصوص: حقوق الإنسان بين العالمية والخصوصية + الحرية الفكرية ⭐","u":"النص 7 و 8"}]},{"n":23,"wd":"الأحد","dt":"10 يناير","q":"عاش جداً!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 4 • Lessons 3+4 + Writing","u":"Digital Consumption • Black Friday and Sales • Writing Unit 4"}]},{"n":24,"wd":"الإثنين","dt":"11 يناير","q":"","rest":1,"tasks":[]},{"n":25,"wd":"الثلاثاء","dt":"12 يناير","q":"رجعنا للجد والحسم!","tasks":[{"s":"history","l":"تاريخ","t":"مرتكزات الدور المصري + دور مصر في دعم حركات التحرر الوطني ⭐","u":"الوحدة الثالثة • الدرسين 3 و 4"},{"s":"english","l":"إنجليزي","t":"The Lost World • Chapters 1+2","u":""}]},{"n":26,"wd":"الأربعاء","dt":"13 يناير","q":"ممتاز! استمري!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 4 • Grammar كاملة ⭐","u":""}]},{"n":27,"wd":"الخميس","dt":"14 يناير","q":"المراجعة هي سر التفوق!","tasks":[{"s":"history","l":"تاريخ","t":"مراجعة الوحدة الأولى كاملة ⭐","u":"4 دروس • مراجعة"}]},{"n":28,"wd":"الجمعة","dt":"15 يناير","q":"الهمة عالية جداً!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 5 • Lessons 1+2","u":"The Climate Crisis • Renewable Energy"},{"s":"arabic","l":"عربي","t":"النصوص: يا أخي الإنسان + القصة: الفصل 5","u":"النص 9 • شمس وليل"}]},{"n":29,"wd":"السبت","dt":"16 يناير","q":"على بُعد خطوات من النهاية!","tasks":[{"s":"history","l":"تاريخ","t":"مراجعة الوحدة الثانية كاملة ⭐","u":"4 دروس • مراجعة"}]},{"n":30,"wd":"الأحد","dt":"17 يناير","q":"الأبطال بيكملوا للآخر!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 5 • Lessons 3+4 + Writing","u":"Greening Projects in Egypt • Young Egyptians Taking Action • Writing Unit 5"}]},{"n":31,"wd":"الإثنين","dt":"18 يناير","q":"قبل خط النهاية بيوم!","tasks":[{"s":"english","l":"إنجليزي","t":"Unit 5 • Grammar كاملة ⭐","u":""},{"s":"english","l":"إنجليزي","t":"The Lost World • Chapters 3+4+5","u":""}]},{"n":32,"wd":"الثلاثاء","dt":"19 يناير","q":"مبروك! تم إنجاز الخطة بنجاح! 🏆","tasks":[{"s":"history","l":"تاريخ","t":"مراجعة الوحدة الثالثة كاملة ⭐","u":"4 دروس • مراجعة"}]}];  var FIXED = ['اللغة العربية', 'التاريخ', 'اللغة الإنجليزية'];
+  var TRACKS = [['bac-med', 'علمي علوم'], ['bac-eng', 'علمي رياضة'], ['bac-arts', 'أدبي'], ['bac-biz', 'أعمال'], ['azhar', 'أزهر'], ['gen-sci', 'عام علمي'], ['gen-lit', 'عام أدبي']];
+  function ar2(v) { var d = '٠١٢٣٤٥٦٧٨٩', o = '', x = String(v); for (var i = 0; i < x.length; i++) { var c = x.charAt(i); o += (c >= '0' && c <= '9') ? d.charAt(+c) : c; } return o; }
+  function fmtMin(m) { if (!m) return '—'; var h = m / 60; return h >= 1 ? (Math.round(h * 10) / 10) + ' ساعة' : Math.round(m) + ' دقيقة'; }
+
+  BP.campCfg = function () {
+    var rows = BP.rows('settings') || [];
+    var r = null;
+    for (var i = 0; i < rows.length; i++) if (rows[i]._id === 'plan_cfg') { r = rows[i]; break; }
+    var d = (r && (r.v || r)) || {};
+    return { est: +d.est || 120, spec: d.spec || {}, counts: d.counts || {}, mins: d.mins || {} };
+  };
+  BP.campSpec = function () {
+    var cfg = BP.campCfg(), S = BP.S || {};
+    if (cfg.spec[S.track]) return cfg.spec[S.track];
+    var subs = (S.subjects || []).map(function (x) { return x.n; });
+    for (var i = 0; i < subs.length; i++) if (FIXED.indexOf(subs[i]) < 0) return subs[i];
+    return S.specName || '';
+  };
+  /* محاضرات مادة التخصص: من محتوى المنصة، وأي مادة ناقصة بتتولّد تقديري */
+  BP.campLecs = function (sub) {
+    var cfg = BP.campCfg(), C = window.BP_CURR || {}, e = C[sub] || {}, L = (e.lectures || []).slice(), out = [];
+    var oMin = +cfg.mins[sub] || 0;
+    L.forEach(function (l) {
+      var m = (l.parts || []).reduce(function (a, p) { return a + (+p.min || 0); }, 0);
+      var est = false;
+      if (!m) { m = oMin || cfg.est; est = true; }
+      out.push({ n: l.n, title: l.title || '', min: m, est: est });
+    });
+    if (!out.length) {
+      var cnt = +cfg.counts[sub] || 0;
+      if (!cnt) { var ex = (BP.rows('exams') || []).filter(function (x) { return x.sub === sub && x.active !== false; }); cnt = Math.max(8, Math.min(20, ex.length || 10)); }
+      for (var i = 1; i <= cnt; i++) out.push({ n: i, title: '', min: oMin || cfg.est, est: true });
+    }
+    return out;
+  };
+  BP.campBuild = function () {
+    var S = BP.S || {}, spec = BP.campSpec(), lecs = BP.campLecs(spec);
+    var done = (S.camp && S.camp.done) || {};
+    var days = TPL.map(function (d) {
+      return { n: d.n, wd: d.wd, dt: d.dt, q: d.q, rest: !!d.rest,
+        tasks: (d.tasks || []).map(function (t, j) { return { k: 't' + d.n + '_' + j, s: t.s, l: t.l, t: t.t, u: t.u, min: 0 }; }) };
+    });
+    days.forEach(function (d) { d.grammar = d.tasks.some(function (t) { return /Grammar/i.test(t.t); }); });
+    var el = days.filter(function (d) { return !d.rest && !d.grammar; });
+    var i = 0;
+    lecs.forEach(function (L) {
+      if (!el.length) return;
+      var d = el[i % el.length]; i++;
+      d.tasks.push({ k: 's' + d.n + '_' + L.n, s: 'spec', l: spec, t: 'محاضرة ' + ar2(L.n) + (L.title ? ' — ' + L.title : ''), u: L.est ? 'مدة تقديرية' : '', min: L.min, est: L.est });
+    });
+    var unlocked = true, total = 0, dcount = 0;
+    days.forEach(function (d) {
+      d.done = d.tasks.length > 0 && d.tasks.every(function (t) { return !!done[t.k]; });
+      d.locked = !unlocked;
+      if (d.tasks.length) { total += d.tasks.length; if (d.done) dcount += d.tasks.length; }
+      if (d.tasks.length && !d.done) unlocked = false;
+    });
+    return { days: days, spec: spec, lecs: lecs, total: total, done: dcount };
+  };
+  A.campTick = function (k, dayN) {
+    var S = BP.S; if (!S) return;
+    var B = BP.campBuild(), d = null;
+    for (var i = 0; i < B.days.length; i++) if (B.days[i].n === dayN) { d = B.days[i]; break; }
+    if (d && d.locked) { alert('اليوم ده مقفول. خلّص مهام اليوم اللي قبله الأول.'); BP.rerender(); return; }
+    S.camp = S.camp || {}; S.camp.done = S.camp.done || {};
+    if (S.camp.done[k]) delete S.camp.done[k]; else S.camp.done[k] = Date.now();
+    BP.save(); BP.rerender();
+  };
+  A.campCfgSave = function () {
+    if (!BP.isAdmin) return;
+    var spec = {}, counts = {}, est = +((document.getElementById('ccEst') || {}).value) || 120;
+    TRACKS.forEach(function (t) { var el = document.getElementById('ccS_' + t[0]); if (el && el.value.trim()) spec[t[0]] = el.value.trim(); });
+    String(((document.getElementById('ccCnt') || {}).value) || '').split(/[\n,،]/).forEach(function (line) {
+      var m = line.split(':'), k = (m[0] || '').trim(), v = +((m[1] || '').trim());
+      if (k && v > 0) counts[k] = v;
+    });
+    var cfg = { est: est, spec: spec, counts: counts, mins: BP.campCfg().mins, ts: Date.now() };
+    BP.db.put('settings', 'plan_cfg', cfg).then(function () { alert('اتحفظ'); BP.loadCol('settings').then(function () { BP.rerender(); }); }).catch(function (e) { alert('الحفظ فشل: ' + (e && e.message || e)); });
+  };
+  BP.screens.plan = function () {
+    var B = BP.campBuild(), S = BP.S || {}, h = '';
+    h += '<h2 class="title">جدول الكامب</h2>';
+    h += '<p class="mut">٣٢ يوم من ١٩ ديسمبر لـ١٩ يناير — مهام د. حنين + محاضرات مادة تخصصك. علّم على المهمة لما تخلصها، واليوم اللي بعده بيفتح لوحده.</p>';
+    var pct = B.total ? Math.round(B.done / B.total * 100) : 0;
+    h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:var(--yt)">تقدمك</b><span class="mut">' + ar2(B.done) + ' من ' + ar2(B.total) + ' مهمة</span></div>' +
+      '<div style="height:8px;background:var(--k4);border-radius:9px;margin-top:8px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--yt)"></div></div>' +
+      '<div class="mut" style="margin-top:8px;font-size:13px">مادة التخصص: <b style="color:var(--w)">' + BP.esc(B.spec || 'مش محددة') + '</b> — ' + ar2(B.lecs.length) + ' محاضرة' + (B.lecs.some(function (l) { return l.est; }) ? ' <span style="color:var(--yt)">(فيه مدد تقديرية)</span>' : '') + '</div></div>';
+    if (!B.spec) h += '<div class="card" style="border-color:var(--yt)">حدد مادة تخصصك من «موادي» الأول عشان الجدول يحسب محاضراتها.</div>';
+    B.days.forEach(function (d) {
+      var head = 'اليوم ' + ar2(d.n) + ' — ' + d.wd + ' ' + d.dt;
+      h += '<div class="card" style="' + (d.locked ? 'opacity:.55' : '') + '">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>' + head + '</b>' +
+        '<span class="mut">' + (d.rest ? 'راحة' : (d.done ? 'خلصت ✓' : d.tasks.length + ' مهمة')) + '</span></div>' +
+        (d.q ? '<div class="mut" style="font-size:12px;margin-top:2px">' + BP.esc(d.q) + '</div>' : '');
+      if (d.rest) { h += '<div class="mut" style="margin-top:8px">يوم راحة — مفيش مهام.</div>'; }
+      else if (d.locked) { h += '<div class="mut" style="margin-top:8px">🔒 مقفول لحد ما تخلّص اليوم اللي قبله.</div>'; }
+      else {
+        d.tasks.forEach(function (t) {
+          h += '<div class="blk" style="align-items:flex-start"><input type="checkbox" style="margin-top:5px" ' + (S.camp && S.camp.done && S.camp.done[t.k] ? 'checked' : '') + ' onchange="A.campTick(\'' + BP.esc(t.k) + '\',' + d.n + ')">' +
+            '<div style="flex:1"><b>' + BP.esc(t.l) + (t.s === 'spec' ? ' <span class="mut" style="font-size:11px">(تخصصك)</span>' : '') + '</b>' +
+            '<span class="n">' + BP.esc(t.t) + (t.u ? ' · ' + BP.esc(t.u) : '') + (t.min ? ' · ' + fmtMin(t.min) : '') + '</span></div></div>';
+        });
+      }
+      h += '</div>';
+    });
+    if (BP.isAdmin) {
+      var cfg = BP.campCfg();
+      h += '<div class="card" style="border-color:var(--yt)"><b style="color:var(--yt)">إعدادات الأدمن</b>' +
+        '<div class="mut" style="font-size:13px;margin:6px 0">مادة التخصص لكل مسار + عدد محاضرات المواد اللي ملهاش محتوى (سطر لكل مادة: كيمياء:12) + مدة المحاضرة التقديرية بالدقايق.</div>';
+      TRACKS.forEach(function (t) {
+        h += '<label class="f">' + t[1] + '</label><input type="text" id="ccS_' + t[0] + '" value="' + BP.esc(cfg.spec[t[0]] || '') + '" placeholder="مثال: علم النفس">';
+      });
+      h += '<label class="f">عدد محاضرات المواد الناقصة</label><textarea id="ccCnt" rows="3">' + BP.esc(Object.keys(cfg.counts).map(function (k) { return k + ':' + cfg.counts[k]; }).join('\n')) + '</textarea>' +
+        '<label class="f">مدة المحاضرة التقديرية (دقيقة)</label><input type="text" id="ccEst" value="' + ar2(cfg.est) + '">' +
+        '<button class="btn" style="margin-top:12px" onclick="A.campCfgSave()">احفظ الإعدادات</button></div>';
+    }
+    return h;
+  };
+})();
+
+</script>
