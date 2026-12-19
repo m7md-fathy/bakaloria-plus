@@ -5740,13 +5740,13 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     else {
       var done = submitted(t.ex);
       h += '<div style="margin-top:8px"><b>' + BP.esc(t.ex.title) + '</b> <span class="mut">' + BP.esc(t.ex.sub || '') + (t.ex.minutes ? ' · ' + ar2(t.ex.minutes) + ' دقيقة' : '') + '</span></div>';
-      h += '<div style="margin-top:10px"><button class="btn sm" onclick="A.exOpen(\'' + t.ex._id + '\')">' + (done ? 'شوف نتيجتك' : 'ابدأ امتحان النهاردة') + '</button></div>';
+      h += '<div style="margin-top:10px"><button class="btn sm" onclick="' + (t.ex.html ? 'A.exOpen' : 'A.exStart') + '(\'' + t.ex._id + '\')">' + (done ? 'شوف نتيجتك' : 'ابدأ امتحان النهاردة') + '</button></div>';
     }
     var past = BP.dailyPast();
     if (past.length) {
       h += '<div class="mut" style="margin-top:14px;font-size:13px">امتحانات الأيام اللي فاتت</div>';
       past.slice(0, 10).forEach(function (p) {
-        h += '<div class="blk"><div style="flex:1"><b>' + BP.esc(p.ex.title) + '</b><span class="n">' + pretty(p.day) + ' · ' + BP.esc(p.ex.sub || '') + '</span></div><button class="chip" onclick="A.exOpen(\'' + p.ex._id + '\')">افتح</button></div>';
+        h += '<div class="blk"><div style="flex:1"><b>' + BP.esc(p.ex.title) + '</b><span class="n">' + pretty(p.day) + ' · ' + BP.esc(p.ex.sub || '') + '</span></div><button class="chip" onclick="' + (p.ex.html ? 'A.exOpen' : 'A.exStart') + '(\'' + p.ex._id + '\')">افتح</button></div>';
       });
     }
     return h + '</div>';
