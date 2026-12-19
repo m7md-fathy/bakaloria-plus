@@ -5580,6 +5580,20 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
         tasks: (d.tasks || []).map(function (t, j) { return { k: 't' + d.n + '_' + j, s: t.s, l: t.l, t: t.t, u: t.u, min: 0 }; }) };
     });
     days.forEach(function (d) { d.grammar = d.tasks.some(function (t) { return /Grammar/i.test(t.t); }); });
+    /* يوم الجرامر يبقى لوحده: أي مهمة تانية بتتنقل لأقرب يوم فيه مهام ومش جرامر */
+    days.forEach(function (d, di) {
+      if (!d.grammar) return;
+      var keep = d.tasks.filter(function (t) { return /Grammar/i.test(t.t); });
+      var move = d.tasks.filter(function (t) { return !/Grammar/i.test(t.t); });
+      d.tasks = keep;
+      if (!move.length) return;
+      var target = null;
+      for (var k = 1; k <= days.length; k++) {
+        var x = days[(di + k) % days.length];
+        if (x !== d && !x.rest && !x.grammar) { target = x; break; }
+      }
+      if (target) move.forEach(function (t) { t.k = 'm' + target.n + '_' + t.k; target.tasks.push(t); });
+    });
     var el = days.filter(function (d) { return !d.rest && !d.grammar; });
     var i = 0;
     lecs.forEach(function (L) {
