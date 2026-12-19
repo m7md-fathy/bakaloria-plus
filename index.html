@@ -3605,11 +3605,11 @@ window.BP_CURR = {
   }
   function finish() {
     if (!run) return; var secs = Math.round((Math.min(Date.now(), run.end) - run.t0) / 1000);
-    pend = { subj: run.subj, lec: run.lec, min: Math.max(1, Math.round(secs / 60)), picks: (run.picks || []).slice(), pomo: !!run.pomo }; rate = 0; endRun(); msg = 'الجلسة خلصت: ' + mm(secs);
+    pend = { subj: run.subj, lec: run.lec, min: Math.max(1, Math.round(secs / 60)), picks: (run.picks || []).slice(), pomo: !!run.pomo }; rate = 0; try { ping(); } catch (e) {} endRun(); msg = 'الجلسة خلصت: ' + mm(secs);
     try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) {}
     setTimeout(load, 800); BP.rerender();
   }
-  function endRun() { run = null; lastPing = 0; clearInterval(tick); clearInterval(pollT); clearInterval(pingT); try { localStorage.removeItem(lsk()); } catch (e) {} var c = document.getElementById('stChip'); if (c) c.remove(); BP.db.rpc('study_stop').catch(function () {}); }
+  function endRun() { run = null; lastPing = 0; clearInterval(tick); clearInterval(pollT); clearInterval(pingT); try { localStorage.removeItem(lsk()); } catch (e) {} var c = document.getElementById('stChip'); if (c) c.remove(); setTimeout(function () { BP.db.rpc('study_stop').catch(function () {}); }, 1500); }
   function begin() { clearInterval(tick); clearInterval(pollT); clearInterval(pingT); tick = setInterval(function () { if (run) paint(); }, 1000); pollT = setInterval(function () { if (BP.route() === 'study' && Date.now() - lastFetch > 25000) load(); }, 30000); pingT = setInterval(ping, 45000); ping(); setTimeout(load, 1500); }
   function resume() {
     if (run || !BP.user) return;
