@@ -26,7 +26,9 @@ header small{color:var(--mut);display:block;font-size:12px;font-family:'Noto San
 main{padding:18px}
 nav{position:fixed;bottom:0;left:0;right:0;background:var(--k);border-top:1px solid var(--k4);display:flex;justify-content:center;z-index:10}
 nav .in{display:flex;max-width:520px;width:100%}
-nav button{flex:1;background:none;border:0;color:var(--mut);padding:14px 2px 16px;font:600 12px 'Noto Kufi Arabic';cursor:pointer;border-top:3px solid transparent}
+nav button{flex:1;min-width:0;background:none;border:0;color:var(--mut);padding:12px 1px 14px;font:600 11.5px 'Noto Kufi Arabic';cursor:pointer;border-top:3px solid transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;letter-spacing:-0.2px}
+@media (max-width:420px){nav button{font-size:10.5px;padding:10px 0 12px;letter-spacing:-0.3px}}
+@media (max-width:340px){nav button{font-size:9.5px;padding:9px 0 11px}}
 nav button.on{color:var(--yt);border-top-color:var(--y)}
 .card{background:var(--k2);border:1px solid var(--k4);border-radius:16px;padding:16px;margin-bottom:14px}
 .card h3{font-size:16px;margin-bottom:8px}
@@ -554,7 +556,7 @@ window.BP_CONFIG = {
   BP.route = route;
   BP.go = function (r) { location.hash = '#/' + r; };
   window.addEventListener('hashchange', function () { if (BP.S) BP.render(); });
-  var NAV = [['home', 'الرئيسية'], ['exams', 'الامتحانات'], ['library', 'المكتبة'], ['forum', 'المنتدى'], ['more', 'المزيد']];
+  var NAV = [['home', 'الرئيسية'], ['exams', 'الامتحانات'], ['library', 'المكتبة'], ['summaries', 'الملخصات'], ['more', 'المزيد']];
   var MORE_OF = ['plan', 'duas', 'weekly', 'camp', 'arena', 'words', 'focus', 'summaries', 'calendar', 'subjects', 'settings', 'admin', 'setup', 'badges', 'invite'];
   BP.render = function () {
     var main = $('main'), nav = $('nav');
@@ -576,11 +578,39 @@ window.BP_CONFIG = {
     var active = NAV.some(function (n) { return n[0] === r; }) ? r : 'more';
     var unread = BP.rows('notifs').filter(function (n) { return !n.read; }).length;
     nav.innerHTML = S.onboarded ? NAV.map(function (n) { return '<button class="' + (active === n[0] ? 'on' : '') + '" onclick="BP.go(\'' + n[0] + '\')">' + n[1] + (n[0] === 'home' && unread ? '<span class="dot"></span>' : '') + '</button>'; }).join('') : '';
+    /* قبل ما نستبدل الصفحة: نحفظ مكان السكرول وقيم الخانات اللي الطالب/الأدمن كتبها */
+    var _sy = window.scrollY || document.documentElement.scrollTop || 0;
+    var _act = document.activeElement, _actId = _act && _act.id ? _act.id : null, _selStart = null, _selEnd = null;
+    try { if (_act && typeof _act.selectionStart === 'number') { _selStart = _act.selectionStart; _selEnd = _act.selectionEnd; } } catch (e) {}
+    var _snap = {};
+    try {
+      /* بس الخانة اللي المستخدم واقف فيها — مش كل الخانات، عشان النماذج اللي بتتفضى بعد الإرسال تفضل تتفضى */
+      if (_act && _act.id && main.contains(_act) && /^(INPUT|TEXTAREA|SELECT)$/.test(_act.tagName)) {
+        _snap[_act.id] = { v: _act.value, c: _act.type === 'checkbox' ? !!_act.checked : null };
+      }
+    } catch (e) {}
     main.innerHTML = typeof scr === 'function' ? scr() : scr.render();
+    try {
+      Object.keys(_snap).forEach(function (id) {
+        var el = document.getElementById(id); if (!el) return;
+        var s0 = _snap[id];
+        if (s0.c !== null) { el.checked = s0.c; return; }
+        if (!el.value && s0.v) el.value = s0.v;
+      });
+      if (_actId) {
+        var back = document.getElementById(_actId);
+        if (back && typeof back.focus === 'function') {
+          back.focus({ preventScroll: true });
+          if (_selStart !== null && typeof back.setSelectionRange === 'function') { try { back.setSelectionRange(_selStart, _selEnd); } catch (e) {} }
+        }
+      }
+    } catch (e) {}
     if (scr.after) scr.after();
-    window.scrollTo(0, 0);
+    /* رجّع السكرول لمكانه (مرتين: فورًا وبعد ما الصفحة تستقر) */
+    var _restore = function () { try { window.scrollTo(0, _sy); } catch (e) {} };
+    _restore(); requestAnimationFrame(_restore); setTimeout(_restore, 60);
   };
-  BP.rerender = function () { var y = window.scrollY; BP.render(); window.scrollTo(0, y); };
+  BP.rerender = function () { BP.render(); };
 
   BP.afterSignIn = async function (user) {
     BP.user = user;
@@ -1235,9 +1265,9 @@ window.BP_CONFIG = {
   BP.libLabel = function (id) { var r = null; BP.LIB_TREE.forEach(function (s) { if (s.id === id) r = s.n; s.kids.forEach(function (k) { if (k.id === id) r = s.n + ' / ' + k.n; }); }); return r; };
   BP.libBranches = function () { var r = []; BP.LIB_TREE.forEach(function (s) { if (!s.kids.length) r.push({ id: s.id, n: s.n }); s.kids.forEach(function (k) { r.push({ id: k.id, n: s.n + ' / ' + k.n }); }); }); return r; };
   /* a subject shows to a student only if it is core, or one of the student's own subjects (the specialty they picked). Admin has no subjects list, so sees all. */
-  BP.libVis = function (n) { if (n && n.hidden) return false; var nm = BP.subjectNames(); return !nm.length || (BP.ALL_SUBJECTS || []).indexOf(n.title) < 0 || nm.indexOf(n.title) >= 0; };
+  BP.libVis = function (n) { if (BP.isAdmin) return true; if (n && n.hidden) return false; var nm = BP.subjectNames(); return !nm.length || (BP.ALL_SUBJECTS || []).indexOf(n.title) < 0 || nm.indexOf(n.title) >= 0; };
   /* الامتحان بيظهر للطالب لو مادته من مواده، أو لو مش من مواد المنصة المعروفة (زي «عام») */
-  BP.examVis = function (e) { var nm = BP.subjectNames(); return !nm.length || (BP.ALL_SUBJECTS || []).indexOf(e.sub) < 0 || nm.indexOf(e.sub) >= 0; };
+  BP.examVis = function (e) { if (BP.isAdmin) return true; var nm = BP.subjectNames(); if (!nm.length) return true; var sub = e.sub || ''; if (!sub || sub === 'عام') return true; return nm.indexOf(sub) >= 0; };
   BP.libCore = ['اللغة العربية', 'التاريخ', 'اللغة الإنجليزية'];
   BP.subjBranches = function (sub) {
     var all = BP.libBranches().map(function (b) { return b.id; }).filter(function (id) { return /^bac-/.test(id); });
@@ -1726,7 +1756,7 @@ window.BP_CONFIG = {
 
   /* ---- More ---- */
   BP.screens.more = function () {
-    var items = [['plan', 'خطتي'], ['duas', 'أدعية المذاكرة'], ['arena', 'المتصدرين'], ['words', 'احفظ 10 كلمات'], ['camp', 'المعسكر'], ['weekly', 'تقريرك الأسبوعي'], ['focus', 'وضع التركيز'], ['summaries', 'الملخصات'], ['calendar', 'التقويم'], ['badges', 'الشارات والمكافآت'], ['guide', 'دليل الاستخدام'], ['invite', 'ادعُ أصحابك'], ['subjects', 'موادك'], ['settings', 'الإعدادات'], ['admin', 'دخول الإدارة']];
+    var items = [['forum', 'المنتدى'], ['plan', 'خطتي'], ['duas', 'أدعية المذاكرة'], ['arena', 'المتصدرين'], ['words', 'احفظ 10 كلمات'], ['camp', 'المعسكر'], ['weekly', 'تقريرك الأسبوعي'], ['focus', 'وضع التركيز'], ['summaries', 'الملخصات'], ['calendar', 'التقويم'], ['badges', 'الشارات والمكافآت'], ['guide', 'دليل الاستخدام'], ['invite', 'ادعُ أصحابك'], ['subjects', 'موادك'], ['settings', 'الإعدادات'], ['admin', 'دخول الإدارة']];
     return '<h2 class="title">المزيد</h2>' + items.map(function (i) { return '<button class="opt" onclick="BP.go(\'' + i[0] + '\')"><b>' + i[1] + '</b></button>'; }).join('') + '<div style="margin:10px 0 14px"><button class="btn ghost" style="width:100%" onclick="A.shareLink()">شارك المنصة</button></div>' + '<div class="mut" style="text-align:center;margin-top:10px"><a href="' + (window.BP_CONFIG.botUrl || '#') + '" target="_blank" rel="noopener noreferrer">بوت التليجرام</a></div>';
   };
   function pushB64(k) { var p = '='.repeat((4 - k.length % 4) % 4), b = (k + p).replace(/\-/g, '+').replace(/_/g, '/'), r = new Uint8Array(atob(b).split('').map(function (c) { return c.charCodeAt(0); })); return r; }
@@ -1764,6 +1794,9 @@ window.BP_CONFIG = {
 /* "دخول الإدارة": code entry for students, panel for admins. The owner manages admins by one-time codes. */
 (function (BP) {
   var A = window.A, esc = BP.esc, tab = 'tasks', draft = null, grade = null, libSel = '', msg = '';
+  var gd = {};
+  function gdGet(k) { return gd[k] == null ? '' : String(gd[k]); }
+  A.gdSet = function (el) { if (el && el.id) gd[el.id] = el.value; };
   var TABS = [['tasks', 'المهام'], ['dash', 'لوحة المتابعة'], ['ann', 'الإعلانات'], ['msgs', 'الرسائل'], ['camp', 'المعسكر'], ['exams', 'الامتحانات'], ['grading', 'التصحيح'], ['lib', 'المكتبة'], ['sums', 'الملخصات'], ['words', 'الكلمات'], ['mod', 'المنتدى والحظر'], ['report', 'التقرير'], ['dq', 'سؤال النهاردة'], ['qaudio', 'الأسئلة والصوت'], ['team', 'الإدارة']];
   function val(id) { var e = BP.$(id); return e ? e.value : ''; }
   function put(c, id, d, owner) { return BP.db.put(c, id, d, owner || BP.user.uid); }
@@ -2188,16 +2221,18 @@ window.BP_CONFIG = {
       var ex = BP.rows('exams').find(function (e) { return e._id === r.data.exam; }) || { qs: [] };
       return '<div class="card"><h3>' + esc(r.data.name || stuName(r.owner)) + '</h3><div class="mut">' + esc(r.data.title) + ' - ' + BP.fmtTs(r.data.ts) + '</div>' + r.data.essays.map(function (e, i) {
         var q = (ex.qs || []).find(function (x) { return x.id === e.qid; }) || { text: r.data.html ? 'سؤال ' + e.qid : (r.data.dqq || '') };
-        return '<div style="margin-top:10px"><div class="mut">السؤال (' + e.max + ' درجة)</div><div style="white-space:pre-wrap">' + esc(q.text) + '</div><div class="hint" style="white-space:pre-wrap">' + esc(e.text || 'من غير إجابة') + '</div>' + (function () { var kk = (BP.C.exam_keys || []).find(function (x) { return x.id === r.data.exam; }), mm = kk && kk.data && kk.data.models && kk.data.models[e.qid]; return mm ? '<div class="hint" style="white-space:pre-wrap;border-inline-start:3px solid var(--yt);padding-inline-start:8px;margin-top:6px"><b>الإجابة النموذجية:</b>\n' + esc(mm) + '</div>' : ''; })() + '<div class="row"><div><label class="f">الدرجة</label><input type="number" min="0" max="' + e.max + '" id="gs_' + r.id + '_' + i + '"></div><div><label class="f">ملاحظة للطالب</label><input type="text" id="gf_' + r.id + '_' + i + '"></div></div></div>';
+        return '<div style="margin-top:10px"><div class="mut">السؤال (' + e.max + ' درجة)</div><div style="white-space:pre-wrap">' + esc(q.text) + '</div><div class="hint" style="white-space:pre-wrap">' + esc(e.text || 'من غير إجابة') + '</div>' + (function () { var kk = (BP.C.exam_keys || []).find(function (x) { return x.id === r.data.exam; }), mm = kk && kk.data && kk.data.models && kk.data.models[e.qid]; return mm ? '<div class="hint" style="white-space:pre-wrap;border-inline-start:3px solid var(--yt);padding-inline-start:8px;margin-top:6px"><b>الإجابة النموذجية:</b>\n' + esc(mm) + '</div>' : ''; })() + '<div class="row"><div><label class="f">الدرجة</label><input type="number" min="0" max="' + e.max + '" id="gs_' + r.id + '_' + i + '" value="' + esc(gdGet('gs_' + r.id + '_' + i)) + '" oninput="A.gdSet(this)"></div><div><label class="f">ملاحظة للطالب</label><input type="text" id="gf_' + r.id + '_' + i + '" value="' + esc(gdGet('gf_' + r.id + '_' + i)) + '" oninput="A.gdSet(this)"></div></div></div>';
       }).join('') + '<div style="margin-top:12px"><button class="btn sm" onclick="A.gradeSave(\'' + r.id + '\')">حفظ التصحيح وابعت إشعار</button></div></div>';
     }).join('');
   };
   A.gradeSave = async function (id) {
     var r = BP.C.exam_subs.find(function (x) { return x.id === id; }), d = r.data;
     for (var i = 0; i < d.essays.length; i++) {
-      var raw = val('gs_' + id + '_' + i); if (raw === '') { alert('حط درجة لكل سؤال'); return; }
+      var raw = (gd['gs_' + id + '_' + i] != null && String(gd['gs_' + id + '_' + i]).trim() !== '') ? String(gd['gs_' + id + '_' + i]).trim() : val('gs_' + id + '_' + i);
+      if (raw === '') { alert('حط درجة لكل سؤال'); return; }
       var s = +raw; if (!(s >= 0 && s <= d.essays[i].max)) { alert('الدرجة لازم تكون من 0 لـ ' + d.essays[i].max); return; }
-      d.essays[i].score = Math.round(s); d.essays[i].fb = val('gf_' + id + '_' + i).trim();
+      var _fb = gd['gf_' + id + '_' + i] != null ? String(gd['gf_' + id + '_' + i]) : val('gf_' + id + '_' + i);
+      d.essays[i].score = Math.round(s); d.essays[i].fb = String(_fb || '').trim();
     }
     d.status = 'graded'; d.gradedAt = Date.now();
     if (d.html && d.keyed) {
@@ -2881,7 +2916,7 @@ if (l <= 0) { clearInterval(tickT); finishRun(cur.ex, cur.run, { expired: true }
     return h;
   }
   function aSummaries() {
-    var names = BP.subjectNames(), all = BP.rows('summaries') || [], mine = all.filter(function (s) { return names.indexOf(s.sub) >= 0; }), h = '';
+    var names = BP.subjectNames(), all = BP.rows('summaries') || [], mine = BP.isAdmin ? all : all.filter(function (s) { return names.indexOf(s.sub) >= 0; }), h = '';
     if (!all.length) return '<div class="mut">لسه مفيش ملخصات نازلة على المنصة.</div>';
     if (!mine.length) return '<div class="mut">فيه ' + all.length + ' ملخص على المنصة، بس مفيش منهم في موادك (' + esc(names.join(' - ')) + ').</div>' +
       '<div style="margin-top:10px"><button class="btn sm ghost" onclick="BP.go(\'summaries\')">كل الملخصات</button></div>';
@@ -2891,8 +2926,8 @@ if (l <= 0) { clearInterval(tickT); finishRun(cur.ex, cur.run, { expired: true }
   }
   function aLibrary() {
     var names = BP.subjectNames(), nodes = BP.rows('lib_nodes') || [], h = '', seen = {};
-    var subs = nodes.filter(function (n) { return names.indexOf(n.title) >= 0 && (!BP.libVis || BP.libVis(n)); });
-    var tr = BP.S.track ? 'bac-' + BP.S.track : '', mineSubs = subs.filter(function (n) { return n.parent === tr; }); if (mineSubs.length) subs = mineSubs;
+    var subs = nodes.filter(function (n) { return (BP.isAdmin || names.indexOf(n.title) >= 0) && (!BP.libVis || BP.libVis(n)); });
+    var tr = BP.S.track ? 'bac-' + BP.S.track : '', mineSubs = subs.filter(function (n) { return n.parent === tr; }); if (!BP.isAdmin && mineSubs.length) subs = mineSubs;
     h += '<div class="mut" style="margin-bottom:4px">فيديوهات ومراجعات في المكتبة</div>';
     subs.forEach(function (s) {
       var revs = nodes.filter(function (n) { return n.parent === s._id; }), vids = revs.filter(function (r) { return r.video; }).length;
@@ -3570,11 +3605,11 @@ window.BP_CURR = {
   }
   function finish() {
     if (!run) return; var secs = Math.round((Math.min(Date.now(), run.end) - run.t0) / 1000);
-    pend = { subj: run.subj, lec: run.lec, min: Math.max(1, Math.round(secs / 60)), picks: (run.picks || []).slice(), pomo: !!run.pomo }; rate = 0; endRun(); msg = 'الجلسة خلصت: ' + mm(secs);
+    pend = { subj: run.subj, lec: run.lec, min: Math.max(1, Math.round(secs / 60)), picks: (run.picks || []).slice(), pomo: !!run.pomo }; rate = 0; try { BP.db.rpc('study_ping', run.lec > 0 ? { s: run.subj, l: run.lec, plan_end: run.end } : { s: run.subj, plan_end: run.end }).catch(function () {}); } catch (e) {} endRun(); msg = 'الجلسة خلصت: ' + mm(secs);
     try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) {}
     setTimeout(load, 800); BP.rerender();
   }
-  function endRun() { run = null; lastPing = 0; clearInterval(tick); clearInterval(pollT); clearInterval(pingT); try { localStorage.removeItem(lsk()); } catch (e) {} var c = document.getElementById('stChip'); if (c) c.remove(); BP.db.rpc('study_stop').catch(function () {}); }
+  function endRun() { run = null; lastPing = 0; clearInterval(tick); clearInterval(pollT); clearInterval(pingT); try { localStorage.removeItem(lsk()); } catch (e) {} var c = document.getElementById('stChip'); if (c) c.remove(); setTimeout(function () { BP.db.rpc('study_stop').catch(function () {}); }, 1500); }
   function begin() { clearInterval(tick); clearInterval(pollT); clearInterval(pingT); tick = setInterval(function () { if (run) paint(); }, 1000); pollT = setInterval(function () { if (BP.route() === 'study' && Date.now() - lastFetch > 25000) load(); }, 30000); pingT = setInterval(ping, 45000); ping(); setTimeout(load, 1500); }
   function resume() {
     if (run || !BP.user) return;
@@ -5174,23 +5209,90 @@ window.BP_CURR = {
   };
   var oldDone = A.tkPreDone;
   if (oldDone) A.tkPreDone = function () { var r = oldDone.apply(this, arguments); setTimeout(function () { BP.partnerTick(); }, 900); return r; };
+  /* ---- شريك المذاكرة بالكود: بحث + طلب + قبول/رفض ---- */
+  BP.idCode = function (uid) { return String(uid || '').replace(/-/g, '').slice(0, 8).toUpperCase(); };
+  BP.findByCode = function (code) {
+    var c = String(code || '').trim().toUpperCase().replace(/[^0-9A-Z]/g, '');
+    if (c.length < 6) return null;
+    var hit = (BP.C.scores || []).find(function (x) { return x.id !== BP.user.uid && BP.idCode(x.id) === c; });
+    return hit ? { id: hit.id, name: (hit.data && hit.data.name) || 'طالب' } : null;
+  };
+  BP.mateIncoming = function () {
+    return (BP.C.scores || []).filter(function (x) { return x.data && x.data.reqTo && x.data.reqTo.u === BP.user.uid; })
+      .map(function (x) { return { id: x.id, name: (x.data && x.data.name) || 'طالب', t: (x.data.reqTo && x.data.reqTo.t) || 0 }; });
+  };
+  function myRow() { return (BP.C.scores || []).find(function (x) { return x.id === BP.user.uid; }) || null; }
+  async function saveMine(patch) {
+    var r = myRow(); if (!r) return false;
+    var d = {}; Object.keys(r.data || {}).forEach(function (k) { d[k] = r.data[k]; });
+    Object.keys(patch).forEach(function (k) { d[k] = patch[k]; });
+    r.data = d;
+    try { await BP.db.put('scores', BP.user.uid, d, BP.user.uid); return true; } catch (e) { return false; }
+  }
+  A.mateSearch = function () {
+    var v = (BP.$('mateid') || {}).value || '';
+    var hit = BP.findByCode(v);
+    var box = BP.$('matefound');
+    if (box) box.innerHTML = hit ? ('لقيناه: <b>' + esc2(hit.name) + '</b> <button class="chip" onclick="A.mateSend(\'' + hit.id + '\')">ابعت طلب شراكة</button>') : '<span class="mut">مفيش طالب بالكود ده.</span>';
+  };
+  A.mateSend = async function (uid) {
+    if (!uid) return;
+    var ok = await saveMine({ reqTo: { u: uid, t: Date.now() } });
+    if (!ok) { alert('مش قادر أبعت الطلب دلوقتي.'); return; }
+    BP.rerender();
+  };
+  A.mateCancel = async function () { await saveMine({ reqTo: null }); BP.rerender(); };
+  A.mateAccept = async function (uid) {
+    if (!uid) return;
+    await saveMine({ partner: uid, reqTo: null });
+    if (BP.S) { BP.S.partner = uid; BP.save(); }
+    if (BP.publishPartner) BP.publishPartner();
+    BP.rerender();
+  };
+  A.mateReject = async function (uid) {
+    var r = myRow(), rej = ((r && r.data && r.data.reqRej) || []).slice();
+    if (rej.indexOf(uid) < 0) rej.push(uid);
+    await saveMine({ reqRej: rej });
+    BP.rerender();
+  };
+  /* مزامنة: لو الطرف التاني قبل طلبي، أو رفضه */
+  BP.mateSync = function () {
+    var r = myRow(); if (!r || !r.data) return;
+    var req = r.data.reqTo;
+    if (!req || !req.u) return;
+    var other = rowOf(req.u); if (!other || !other.data) return;
+    if (other.data.partner === BP.user.uid) { A.mateAccept(req.u); return; }
+    var rej = other.data.reqRej || [];
+    if (rej.indexOf(BP.user.uid) >= 0) { saveMine({ reqTo: null }); BP.rerender(); }
+  };
   var prev = BP.screens.home;
   if (prev) BP.screens.home = function () {
     var box = '';
     try {
-      var p = BP.partner(), peers = BP.grpPeers(), code = BP.S && BP.S.grp && BP.S.grp.code;
-      if (!code) {
-        box = '<div class="card"><b style="color:var(--yt)">شريك مذاكرة</b><div class="mut" style="font-size:12px;margin-top:6px">انضم لمجموعة الأول (٤–٥ طلاب)، وبعدها تختار شريكك من أعضائها.</div></div>';
-      } else if (!p) {
-        box = '<div class="card"><b style="color:var(--yt)">شريك مذاكرة</b><div class="mut" style="font-size:12px;margin-top:6px">اختار شريكك من مجموعتك — تشوفوا إن بعض خلّصتوا مهام النهاردة ولا لأ.</div>' +
-          '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">' +
-          (peers.length ? peers.map(function (x) { return '<button class="chip" onclick="A.pickPartner(\'' + x.id + '\')">' + esc2(x.name) + '</button>'; }).join('') : '<span class="mut" style="font-size:12px">لسه مفيش طلاب تانيين في مجموعتك.</span>') +
-          '</div></div>';
-      } else {
+      var p = BP.partner(), r = myRow() || {}, d = r.data || {};
+      var inc = BP.mateIncoming().filter(function (x) { return (d.reqRej || []).indexOf(x.id) < 0; });
+      var req = d.reqTo || null, pend = req && req.u ? rowOf(req.u) : null;
+      var mine = BP.idCode(BP.user.uid);
+      box = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="color:var(--yt)">شريك مذاكرة</b><span class="mut" style="font-size:12px">كودك: <b style="color:var(--yt);letter-spacing:1px">' + mine + '</b></span></div>';
+      if (p) {
         var done = p.pn && iso(new Date(p.pn)) === iso(new Date());
-        box = '<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b style="color:var(--yt)">شريكك: ' + esc2(p.name) + '</b><button class="chip" onclick="A.pickPartner(\'\')">غيّره</button></div>' +
-          '<div class="mut" style="font-size:13px;margin-top:8px">' + (done ? 'خلّص مهام النهاردة ✅ — خد خطوة زيه.' : 'لسه مخلّصش مهام النهاردة — سبقه وابعتله تشجيع.') + '</div></div>';
+        box += '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px"><span>شريكك: <b>' + esc2(p.name) + '</b></span><button class="chip" onclick="A.pickPartner(\'\')">غيّره</button></div>' +
+          '<div class="mut" style="font-size:13px;margin-top:6px">' + (done ? 'خلّص مهام النهاردة ✅ — خد خطوة زيه.' : 'لسه مخلّصش مهام النهاردة — سبقه وابعتله تشجيع.') + '</div>';
+      } else {
+        if (inc.length) {
+          box += '<div style="margin-top:10px"><div class="mut" style="font-size:12px;margin-bottom:6px">طلبات واردة:</div>' +
+            inc.map(function (x) { return '<div class="blk" style="margin-bottom:6px"><div style="flex:1"><b>' + esc2(x.name) + '</b></div><button class="chip" onclick="A.mateAccept(\'' + x.id + '\')">قبول</button><button class="chip" onclick="A.mateReject(\'' + x.id + '\')">رفض</button></div>'; }).join('') + '</div>';
+        }
+        if (req && pend) {
+          box += '<div class="mut" style="font-size:12px;margin-top:10px">مستني موافقة <b>' + esc2((pend.data && pend.data.name) || 'طالب') + '</b> <button class="chip" onclick="A.mateCancel()">إلغاء</button></div>';
+        } else {
+          box += '<div style="margin-top:10px"><div class="mut" style="font-size:12px;margin-bottom:6px">دوّر على شريكك بكوده:</div>' +
+            '<div style="display:flex;gap:6px;align-items:stretch"><input id="mateid" maxlength="12" placeholder="اكتب كود صاحبك" style="flex:1;box-sizing:border-box;padding:10px;font-size:14px"><button class="btn sm" onclick="A.mateSearch()">بحث</button></div>' +
+            '<div id="matefound" class="mut" style="font-size:12px;margin-top:8px"></div></div>';
+        }
       }
+      box += '</div>';
+      if (req && pend) setTimeout(BP.mateSync, 400);
     } catch (e) { console.error(e); }
     return box + prev.apply(this, arguments);
   };
@@ -5427,5 +5529,5 @@ window.BP_CURR = {
   };
 })();
 </script>
-<script src="teamchat.js?v=2"></script>
+<script src="teamchat.js?v=3"></script>
 
