@@ -5770,6 +5770,16 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     }
     return h + '</div>';
   }
+  BP.screens.dayexam = function () {
+    var t = BP.dailyToday(), h = '<h2 class="title">امتحان النهاردة</h2>';
+    if (!t.ex) return h + '<div class="card mut">مفيش امتحان النهاردة — كمّل مذاكرتك عادي.</div><button class="btn ghost" onclick="BP.go(\'home\')">رجوع للرئيسية</button>';
+    var done = submitted(t.ex), id = t.ex._id;
+    if (done) {
+      return h + '<div class="card"><b>' + BP.esc(t.ex.title) + '</b><div class="mut" style="margin-top:6px">سلّمت الامتحان ده قبل كده.</div><div style="margin-top:10px"><button class="btn sm" onclick="A.exOpen(\'' + id + '\')">شوف نتيجتك</button> <button class="btn sm ghost" onclick="BP.go(\'exams\')">صفحة الامتحانات</button></div></div>';
+    }
+    setTimeout(function () { if (BP.route() === 'dayexam') { try { A.dailyOpen(id); } catch (e) { console.error(e); } } }, 150);
+    return h + '<div class="card"><b>' + BP.esc(t.ex.title) + '</b><div class="mut">' + BP.esc(t.ex.sub || '') + (t.ex.minutes ? ' · ' + ar2(t.ex.minutes) + ' دقيقة' : '') + '</div><div class="mut" style="margin-top:6px">بيفتح…</div></div>';
+  };
   A.dailyOpen = function (id) {
     var ex = exById(id);
     if (!ex) { alert('الامتحان مش موجود.'); return; }
