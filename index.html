@@ -3605,7 +3605,7 @@ window.BP_CURR = {
   }
   function finish() {
     if (!run) return; var secs = Math.round((Math.min(Date.now(), run.end) - run.t0) / 1000);
-    pend = { subj: run.subj, lec: run.lec, min: Math.max(1, Math.round(secs / 60)), picks: (run.picks || []).slice(), pomo: !!run.pomo }; rate = 0; try { ping(); } catch (e) {} endRun(); msg = 'الجلسة خلصت: ' + mm(secs);
+    pend = { subj: run.subj, lec: run.lec, min: Math.max(1, Math.round(secs / 60)), picks: (run.picks || []).slice(), pomo: !!run.pomo }; rate = 0; try { BP.db.rpc('study_ping', run.lec > 0 ? { s: run.subj, l: run.lec, plan_end: run.end } : { s: run.subj, plan_end: run.end }).catch(function () {}); } catch (e) {} endRun(); msg = 'الجلسة خلصت: ' + mm(secs);
     try { if (navigator.vibrate) navigator.vibrate(200); } catch (e) {}
     setTimeout(load, 800); BP.rerender();
   }
