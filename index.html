@@ -4841,16 +4841,14 @@ window.BP_CURR = {
   /* لينك في «المزيد» */
   var oldMore = BP.screens.more;
   if (oldMore) {
-    BP.screens.more = function () {
-      var h = oldMore.apply(this, arguments);
-      return h.replace('<h2 class="title">المزيد</h2>', '<h2 class="title">المزيد</h2><button class="opt" onclick="BP.go(\'takroom\')"><b>خطة التراكم</b></button>');
-    };
+    BP.screens.more = function () { return oldMore.apply(this, arguments); };
   }
   /* كارت في الرئيسية، بس لما يكون فيه مادة بتاريخ امتحان */
   var oldHome = BP.screens.home;
   if (oldHome) {
     BP.screens.home = function () {
       var h = oldHome.apply(this, arguments), box = '';
+      if (true) return h; /* خطة التراكم اتشالت — البيانات محفوظة في باكاب plan_backup_20261219 */
       try {
         var l = ordered().filter(function (st) { return st.date && st.left; });
         if (l.length) {
@@ -5861,4 +5859,13 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
   };
 })();
 
+</script>
+
+<script>
+(function(){ var BP=window.BP; if(!BP) return;
+  BP.screens.takroom = function () {
+    setTimeout(function(){ if (BP.route()==='takroom') BP.go('plan'); }, 30);
+    return '<h2 class="title">جدول الكامب</h2><div class="card mut">خطة التراكم اتشالت، وبدلها جدول الكامب. بيفتح…</div>';
+  };
+})();
 </script>
