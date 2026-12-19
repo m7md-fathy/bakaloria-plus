@@ -5784,8 +5784,9 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     var ex = exById(id);
     if (!ex) { alert('الامتحان مش موجود.'); return; }
     if (ex.html) { A.exOpen(id); return; }
+    if (submitted(ex)) { BP.go('exams'); return; }
+    window.__dxPending = id;
     BP.go('exams');
-    setTimeout(function () { try { A.exStart(id); } catch (e) { console.error(e); } }, 60);
   };
   A.dailySet = function () {
     if (!BP.isAdmin) return;
@@ -5813,6 +5814,10 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     if (x.indexOf('<h2 class="title">الامتحانات</h2>') !== 0) return x;
     var i = x.indexOf('</h2>');
     var ins = todayCard() + adminCard();
+    if (window.__dxPending) {
+      var pid = window.__dxPending; window.__dxPending = null;
+      setTimeout(function () { if (BP.route() === 'exams') { try { A.exStart(pid); } catch (e) { console.error(e); } } }, 40);
+    }
     return i < 0 ? ins + x : x.slice(0, i + 5) + ins + x.slice(i + 5);
   };
 })();
