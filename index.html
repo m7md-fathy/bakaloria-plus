@@ -5601,14 +5601,27 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
       var d = el[i % el.length]; i++;
       d.tasks.push({ k: 's' + d.n + '_' + L.n, s: 'spec', l: spec, t: 'محاضرة ' + ar2(L.n) + (L.title ? ' — ' + L.title : ''), u: L.est ? 'مدة تقديرية' : '', min: L.min, est: L.est });
     });
-    var unlocked = true, total = 0, dcount = 0;
+    var T0 = (function () { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(); })();
+    var MON = { 'يناير': 0, 'فبراير': 1, 'مارس': 2, 'أبريل': 3, 'مايو': 4, 'يونيو': 5, 'يوليو': 6, 'أغسطس': 7, 'سبتمبر': 8, 'أكتوبر': 9, 'نوفمبر': 10, 'ديسمبر': 11 };
+    function dayMs(dt) {
+      var p = String(dt || '').split(' '), dd = parseInt(p[0], 10), mm = MON[p[1]];
+      if (isNaN(dd) || mm === undefined) return 0;
+      var yy = (mm >= 10) ? 2026 : 2027;
+      return new Date(yy, mm, dd).getTime();
+    }
+    var unlocked = true, total = 0, dcount = 0, late = 0, todayN = 0;
     days.forEach(function (d) {
+      d.ms = dayMs(d.dt);
       d.done = d.tasks.length > 0 && d.tasks.every(function (t) { return !!done[t.k]; });
+      d.past = d.ms < T0;
+      d.today = d.ms === T0;
+      d.late = d.past && d.tasks.length > 0 && !d.done;
       d.locked = !unlocked;
-      if (d.tasks.length) { total += d.tasks.length; if (d.done) dcount += d.tasks.length; }
-      if (d.tasks.length && !d.done) unlocked = false;
+      if (d.today) todayN = d.n;
+      if (d.tasks.length) { total += d.tasks.length; if (d.done) dcount += d.tasks.length; if (d.late) late += d.tasks.length; }
+      if (d.tasks.length && !d.done && !d.past) unlocked = false;
     });
-    return { days: days, spec: spec, lecs: lecs, total: total, done: dcount };
+    return { days: days, spec: spec, lecs: lecs, total: total, done: dcount, late: late, todayN: todayN };
   };
   A.campTick = function (k, dayN) {
     var S = BP.S; if (!S) return;
@@ -5637,13 +5650,14 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     var pct = B.total ? Math.round(B.done / B.total * 100) : 0;
     h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><b style="color:var(--yt)">تقدمك</b><span class="mut">' + ar2(B.done) + ' من ' + ar2(B.total) + ' مهمة</span></div>' +
       '<div style="height:8px;background:var(--k4);border-radius:9px;margin-top:8px;overflow:hidden"><div style="height:100%;width:' + pct + '%;background:var(--yt)"></div></div>' +
+      (B.late ? '<div class="mut" style="margin-top:6px;font-size:13px;color:var(--yt)">عندك ' + ar2(B.late) + ' مهمة فاتت من أيام سابقة — تقدر تخلّصها في أي وقت.</div>' : '') +
       '<div class="mut" style="margin-top:8px;font-size:13px">مادة التخصص: <b style="color:var(--w)">' + BP.esc(B.spec || 'مش محددة') + '</b> — ' + ar2(B.lecs.length) + ' محاضرة' + (B.lecs.some(function (l) { return l.est; }) ? ' <span style="color:var(--yt)">(فيه مدد تقديرية)</span>' : '') + '</div></div>';
     if (!B.spec) h += '<div class="card" style="border-color:var(--yt)">حدد مادة تخصصك من «موادي» الأول عشان الجدول يحسب محاضراتها.</div>';
     B.days.forEach(function (d) {
-      var head = 'اليوم ' + ar2(d.n) + ' — ' + d.wd + ' ' + d.dt;
+      var head = 'اليوم ' + ar2(d.n) + (d.today ? ' (النهارده)' : '') + ' — ' + d.wd + ' ' + d.dt;
       h += '<div class="card" style="' + (d.locked ? 'opacity:.55' : '') + '">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><b>' + head + '</b>' +
-        '<span class="mut">' + (d.rest ? 'راحة' : (d.done ? 'خلصت ✓' : d.tasks.length + ' مهمة')) + '</span></div>' +
+        '<span class="mut">' + (d.rest ? 'راحة' : (d.done ? 'خلصت ✓' : (d.late ? 'فات — ' + d.tasks.length + ' مهمة' : d.tasks.length + ' مهمة'))) + '</span></div>' +
         (d.q ? '<div class="mut" style="font-size:12px;margin-top:2px">' + BP.esc(d.q) + '</div>' : '');
       if (d.rest) { h += '<div class="mut" style="margin-top:8px">يوم راحة — مفيش مهام.</div>'; }
       else if (d.locked) { h += '<div class="mut" style="margin-top:8px">🔒 مقفول لحد ما تخلّص اليوم اللي قبله.</div>'; }
