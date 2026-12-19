@@ -5740,7 +5740,7 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     else {
       var done = submitted(t.ex);
       h += '<div style="margin-top:8px"><b>' + BP.esc(t.ex.title) + '</b> <span class="mut">' + BP.esc(t.ex.sub || '') + (t.ex.minutes ? ' · ' + ar2(t.ex.minutes) + ' دقيقة' : '') + '</span></div>';
-      h += '<div style="margin-top:10px"><button class="btn sm" onclick="A.dailyOpen(\'' + t.ex._id + '\')">' + (done ? 'شوف نتيجتك' : 'ابدأ امتحان النهاردة') + '</button></div>';
+      h += '<div style="margin-top:10px"><button class="btn sm" onclick="A.dailyOpen(\'' + t.ex._id + '\')">' + (done ? 'شوف نتيجتك' : 'ابدأ امتحان النهاردة') + '</button> <button class="chip" onclick="BP.go(\'dailyboard\')">ليدربورد امتحانات اليوم</button></div>';
     }
     var past = BP.dailyPast();
     if (past.length) {
@@ -5819,6 +5819,45 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
       setTimeout(function () { if (BP.route() === 'exams') { try { A.exStart(pid); } catch (e) { console.error(e); } } }, 40);
     }
     return i < 0 ? ins + x : x.slice(0, i + 5) + ins + x.slice(i + 5);
+  };
+})();
+
+</script>
+
+<script>
+
+/* ================= ليدربورد امتحانات اليوم ================= */
+(function () {
+  var BP = window.BP; if (!BP) return;
+  var A = window.A = window.A || {};
+  var mode = 'week', data = null, busy = false;
+  function ar2(v) { var d = '٠١٢٣٤٥٦٧٨٩', o = '', x = String(v == null ? 0 : v); for (var i = 0; i < x.length; i++) { var c = x.charAt(i); o += (c >= '0' && c <= '9') ? d.charAt(+c) : c; } return o; }
+  BP.dailyBoardLoad = function (cb) {
+    BP.db.rpc('daily_board').then(function (d) { data = d || null; }).catch(function (e) { console.error(e); }).then(function () { cb && cb(); });
+  };
+  A.dbMode = function (m) { mode = m; BP.rerender(); };
+  A.dbRefresh = function () { data = null; busy = false; BP.rerender(); };
+  BP.screens.dailyboard = function () {
+    if (!data && !busy) { busy = true; BP.dailyBoardLoad(function () { busy = false; if (BP.route() === 'dailyboard') BP.rerender(); }); }
+    var h = '<h2 class="title">ليدربورد امتحانات اليوم</h2>';
+    h += '<p class="mut">ترتيب بدرجات «امتحان النهاردة» بس — أفضل محاولة لكل يوم، والمقالي بيتحسب بعد التصحيح اليدوي.</p>';
+    h += '<div class="chips" style="margin:10px 0">' +
+      '<button class="chip ' + (mode === 'week' ? 'on' : '') + '" onclick="A.dbMode(\'week\')">الأسبوع</button>' +
+      '<button class="chip ' + (mode === 'total' ? 'on' : '') + '" onclick="A.dbMode(\'total\')">الكل</button></div>';
+    if (!data) return h + '<div class="card mut">بيحمّل…</div>';
+    var rows = data[mode] || [], me = data.me || {};
+    h += '<div class="card"><div class="row" style="text-align:center"><div><b class="kufi" style="color:var(--yt);font-size:22px">' + ar2(me[mode] || 0) + '</b><div class="mut" style="font-size:12px">نقاطك</div></div>' +
+      '<div><b class="kufi" style="color:var(--yt);font-size:22px">' + ar2(me.days || 0) + '</b><div class="mut" style="font-size:12px">أيام حلّيتها</div></div></div></div>';
+    if (!rows.length) return h + '<div class="card mut">لسه محدش سلّم امتحان يومي.</div>';
+    h += '<div class="card">';
+    rows.forEach(function (r, i) {
+      var mine = BP.user && r.uid === BP.user.uid;
+      h += '<div class="blk" style="' + (mine ? 'border-color:var(--yt)' : '') + '"><b style="color:' + (i < 3 ? 'var(--yt)' : 'var(--w)') + ';min-width:26px">' + ar2(i + 1) + '</b>' +
+        '<div style="flex:1"><b>' + BP.esc(r.name || 'طالب') + (mine ? ' (إنت)' : '') + '</b><span class="n">' + ar2(r.days) + ' يوم</span></div>' +
+        '<b class="kufi" style="color:var(--yt)">' + ar2(r.pts) + '</b></div>';
+    });
+    h += '</div><button class="btn ghost" onclick="A.dbRefresh()">حدّث</button>';
+    return h;
   };
 })();
 
