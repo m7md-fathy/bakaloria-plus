@@ -2565,7 +2565,7 @@ var ex = byId('exams', id); if (!ex || !ex.html) return null;
 var done = subOf(id);
 if (done) return { id: id, ex: ex, done: done };
 var runs = BP.S.runs || (BP.S.runs = {}), r = runs[id];
-if (!r) { var now = Date.now(); r = runs[id] = { st: now, dl: (+ex.minutes ? now + (+ex.minutes) * 60000 : 0), answers: {} }; BP.save(); }
+if (!r) { var now = Date.now(), dm = (BP.dailyMin && BP.dailyMin(id)) || +ex.minutes || 0; r = runs[id] = { st: now, dl: (dm ? now + dm * 60000 : 0), answers: {} }; BP.save(); }
 return { id: id, ex: ex, run: r };
 }
 
@@ -2617,7 +2617,7 @@ if (!fr || e.source !== fr.contentWindow) return;          /* الرسالة ل�
 var d = e.data;
 if (!d || typeof d !== 'object' || d.bp !== 'exam') return;
 if (!cur || !cur.run) return;
-if (d.type === 'ready') post({ type: 'init', title: cur.ex.title, minutes: +cur.ex.minutes || 0, remaining: left(cur.run), answers: cur.run.answers || {} });
+if (d.type === 'ready') post({ type: 'init', title: cur.ex.title, minutes: ((BP.dailyMin && BP.dailyMin(cur.ex._id)) || +cur.ex.minutes || 0), remaining: left(cur.run), answers: cur.run.answers || {} });
 else if (d.type === 'progress') { if (d.answers && typeof d.answers === 'object') { cur.run.answers = d.answers; BP.save(); } }
 else if (d.type === 'done') { clearTimeout(subT); finishRun(cur.ex, cur.run, { score: num(d.score), total: num(d.total), answers: (d.answers && typeof d.answers === 'object') ? d.answers : null }); }
 }
@@ -5716,7 +5716,14 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     var rows = BP.rows('settings') || [], r = null;
     for (var i = 0; i < rows.length; i++) if (rows[i]._id === 'daily_exam') { r = rows[i]; break; }
     var d = (r && (r.v || r)) || {};
-    return { days: d.days || {} };
+    return { days: d.days || {}, mins: d.mins || {} };
+  };
+  function toNum(v) { var t = String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, function (c) { return String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(c)); }), n = +t.trim(); return isFinite(n) ? n : 0; }
+  /* وقت امتحان اليوم: بيتطبق على اليوم ده بس، ومش بيلمس سجل الامتحان */
+  BP.dailyMin = function (id) {
+    var cfg = BP.dailyCfg(), day = cairoDay();
+    if (!id || cfg.days[day] !== id) return 0;
+    return +cfg.mins[day] || 0;
   };
   function exById(id) {
     var L = BP.rows('exams') || [];
@@ -5748,7 +5755,8 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     if (!t.ex) h += '<div class="mut" style="margin-top:8px">مفيش امتحان النهاردة — كمّل مذاكرتك عادي.</div>';
     else {
       var done = submitted(t.ex);
-      h += '<div style="margin-top:8px"><b>' + BP.esc(t.ex.title) + '</b> <span class="mut">' + BP.esc(t.ex.sub || '') + (t.ex.minutes ? ' · ' + ar2(t.ex.minutes) + ' دقيقة' : '') + '</span></div>';
+      var tMin = BP.dailyMin(t.ex._id) || +t.ex.minutes || 0;
+      h += '<div style="margin-top:8px"><b>' + BP.esc(t.ex.title) + '</b> <span class="mut">' + BP.esc(t.ex.sub || '') + (tMin ? ' · ' + ar2(tMin) + ' دقيقة' : '') + '</span></div>';
       h += '<div style="margin-top:10px"><button class="btn sm" onclick="A.dailyOpen(\'' + t.ex._id + '\')">' + (done ? 'شوف نتيجتك' : 'ابدأ امتحان النهاردة') + '</button> <button class="chip" onclick="BP.go(\'dailyboard\')">ليدربورد امتحانات اليوم</button></div>';
     }
     var past = BP.dailyPast();
@@ -5768,13 +5776,14 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
       '<div class="mut" style="font-size:13px;margin:6px 0">اختار تاريخ وامتحان، ويتفتح للطلاب تلقائيًا في اليوم ده، وبعد ما يعدّي يروح الأرشيف.</div>' +
       '<label class="f">التاريخ</label><input type="date" id="dxDay" value="' + day + '">' +
       '<label class="f">الامتحان</label><select id="dxEx">' + (exs.length ? exs.map(function (e) { return '<option value="' + BP.esc(e._id) + '">' + BP.esc(e.title) + (e.sub ? ' — ' + BP.esc(e.sub) : '') + '</option>'; }).join('') : '<option value="">مفيش امتحانات</option>') + '</select>' +
+      '<label class="f">وقت الامتحان بالدقايق (اختياري — اليوم ده بس، من غير تعديل الامتحان)</label><input type="text" id="dxMin" placeholder="120">' +
       '<button class="btn" style="margin-top:12px" onclick="A.dailySet()">احفظ</button>';
     var days = Object.keys(cfg.days).sort();
     if (days.length) {
       h += '<div class="mut" style="margin-top:14px;font-size:13px">المجدول:</div>';
       days.forEach(function (d) {
         var ex = exById(cfg.days[d]);
-        h += '<div class="blk"><div style="flex:1"><b>' + (d === day ? 'النهاردة — ' : '') + pretty(d) + '</b><span class="n">' + BP.esc(ex ? ex.title : 'امتحان مش موجود') + '</span></div><button class="chip" onclick="A.dailyDel(\'' + d + '\')">شيل</button></div>';
+        h += '<div class="blk"><div style="flex:1"><b>' + (d === day ? 'النهاردة — ' : '') + pretty(d) + '</b><span class="n">' + BP.esc(ex ? ex.title : 'امتحان مش موجود') + (cfg.mins[d] ? ' · وقت مخصص ' + ar2(cfg.mins[d]) + ' دقيقة' : '') + '</span></div><button class="chip" onclick="A.dailyDel(\'' + d + '\')">شيل</button></div>';
       });
     }
     return h + '</div>';
@@ -5787,7 +5796,8 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
       return h + '<div class="card"><b>' + BP.esc(t.ex.title) + '</b><div class="mut" style="margin-top:6px">سلّمت الامتحان ده قبل كده.</div><div style="margin-top:10px"><button class="btn sm" onclick="A.exOpen(\'' + id + '\')">شوف نتيجتك</button> <button class="btn sm ghost" onclick="BP.go(\'exams\')">صفحة الامتحانات</button></div></div>';
     }
     setTimeout(function () { if (BP.route() === 'dayexam') { try { A.dailyOpen(id); } catch (e) { console.error(e); } } }, 150);
-    return h + '<div class="card"><b>' + BP.esc(t.ex.title) + '</b><div class="mut">' + BP.esc(t.ex.sub || '') + (t.ex.minutes ? ' · ' + ar2(t.ex.minutes) + ' دقيقة' : '') + '</div><div class="mut" style="margin-top:6px">بيفتح…</div></div>';
+    var tMin2 = BP.dailyMin(t.ex._id) || +t.ex.minutes || 0;
+    return h + '<div class="card"><b>' + BP.esc(t.ex.title) + '</b><div class="mut">' + BP.esc(t.ex.sub || '') + (tMin2 ? ' · ' + ar2(tMin2) + ' دقيقة' : '') + '</div><div class="mut" style="margin-top:6px">بيفتح…</div></div>';
   };
   A.dailyOpen = function (id) {
     var ex = exById(id);
@@ -5802,15 +5812,17 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     var d = (document.getElementById('dxDay') || {}).value, ex = (document.getElementById('dxEx') || {}).value;
     if (!d || !ex) { alert('اختار التاريخ والامتحان الأول'); return; }
     var cfg = BP.dailyCfg(); cfg.days[d] = ex;
-    BP.db.put('settings', 'daily_exam', { days: cfg.days, ts: Date.now() })
+    var mn = toNum((document.getElementById('dxMin') || {}).value);
+    if (mn > 0) cfg.mins[d] = mn; else delete cfg.mins[d];
+    BP.db.put('settings', 'daily_exam', { days: cfg.days, mins: cfg.mins, ts: Date.now() })
       .then(function () { alert('اتحفظ لـ ' + d); return BP.loadCol('settings'); })
       .then(function () { BP.rerender(); })
       .catch(function (e) { alert('الحفظ فشل: ' + (e && e.message || e)); });
   };
   A.dailyDel = function (d) {
     if (!BP.isAdmin) return;
-    var cfg = BP.dailyCfg(); delete cfg.days[d];
-    BP.db.put('settings', 'daily_exam', { days: cfg.days, ts: Date.now() })
+    var cfg = BP.dailyCfg(); delete cfg.days[d]; delete cfg.mins[d];
+    BP.db.put('settings', 'daily_exam', { days: cfg.days, mins: cfg.mins, ts: Date.now() })
       .then(function () { return BP.loadCol('settings'); })
       .then(function () { BP.rerender(); })
       .catch(function (e) { alert('فشل: ' + (e && e.message || e)); });
