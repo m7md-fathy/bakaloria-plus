@@ -5599,9 +5599,16 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     return S.specName || '';
   };
   /* محاضرات مادة التخصص: من محتوى المنصة، وأي مادة ناقصة بتتولّد تقديري */
+  /* أول محاضرة لسه مخلصهاش الطالب في المادة دي (من إعداداته) */
+  BP.campLecFrom = function (sub) {
+    var S = BP.S || {}, x = ((S.sched || {}).subs || {})[sub];
+    var dn = x ? (x.done != null ? x.done : (x.open && x.upTo > 0 ? x.upTo - 1 : null)) : null;
+    return (x && x.rel > 0 && dn != null) ? dn + 1 : 1;
+  };
   BP.campLecs = function (sub) {
     var cfg = BP.campCfg(), C = window.BP_CURR || {}, e = C[sub] || {}, L = (e.lectures || []).slice(), out = [];
     var oMin = +cfg.mins[sub] || 0;
+    var from = BP.campLecFrom(sub);
     L.forEach(function (l) {
       var m = (l.parts || []).reduce(function (a, p) { return a + (+p.min || 0); }, 0);
       var est = false;
@@ -5613,6 +5620,7 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
       if (!cnt) { var ex = (BP.rows('exams') || []).filter(function (x) { return x.sub === sub && x.active !== false; }); cnt = Math.max(8, Math.min(20, ex.length || 10)); }
       for (var i = 1; i <= cnt; i++) out.push({ n: i, title: '', min: oMin || cfg.est, est: true });
     }
+    out = out.filter(function (L) { return L.n >= from; });
     return out;
   };
   BP.campBuild = function () {
@@ -5637,13 +5645,6 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
       }
       if (target) move.forEach(function (t) { t.k = 'm' + target.n + '_' + t.k; target.tasks.push(t); });
     });
-    var el = days.filter(function (d) { return !d.rest && !d.grammar; });
-    var i = 0;
-    lecs.forEach(function (L) {
-      if (!el.length) return;
-      var d = el[i % el.length]; i++;
-      d.tasks.push({ k: 's' + d.n + '_' + L.n, s: 'spec', l: spec, t: 'محاضرة ' + ar2(L.n) + (L.title ? ' — ' + L.title : ''), u: L.est ? 'مدة تقديرية' : '', min: L.min, est: L.est });
-    });
     var T0 = (function () { var n = new Date(); return new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime(); })();
     var MON = { 'يناير': 0, 'فبراير': 1, 'مارس': 2, 'أبريل': 3, 'مايو': 4, 'يونيو': 5, 'يوليو': 6, 'أغسطس': 7, 'سبتمبر': 8, 'أكتوبر': 9, 'نوفمبر': 10, 'ديسمبر': 11 };
     function dayMs(dt) {
@@ -5652,6 +5653,15 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
       var yy = (mm >= 10) ? 2026 : 2027;
       return new Date(yy, mm, dd).getTime();
     }
+    days.forEach(function (d) { d.ms = dayMs(d.dt); d.past = d.ms < T0; });
+    /* محاضرات التخصص: من أول محاضرة لسه مخلصهاش، وعلى الأيام من النهاردة ورايح بس */
+    var el = days.filter(function (d) { return !d.rest && !d.grammar && !d.past; });
+    var i = 0;
+    lecs.forEach(function (L) {
+      if (!el.length) return;
+      var d = el[i % el.length]; i++;
+      d.tasks.push({ k: 's' + d.n + '_' + L.n, s: 'spec', l: spec, t: 'محاضرة ' + ar2(L.n) + (L.title ? ' — ' + L.title : ''), u: L.est ? 'مدة تقديرية' : '', min: L.min, est: L.est });
+    });
     var unlocked = true, total = 0, dcount = 0, late = 0, todayN = 0;
     days.forEach(function (d) {
       d.ms = dayMs(d.dt);
