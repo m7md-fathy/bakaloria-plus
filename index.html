@@ -3561,7 +3561,7 @@ window.BP_CURR = {
   function mm(sec) { sec = Math.max(0, Math.round(sec)); var h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return h ? h + ' س ' + m + ' د' : m + ' د'; }
   function clock(sec) { sec = Math.max(0, Math.round(sec)); return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); }
   function nameOf(uid) { var r = (BP.C.scores || []).find(function (x) { return x.id === uid; }); return r && r.data && r.data.stdPub ? (r.data.name || 'طالب') : null; }
-  var ptsBoard = null, room = null;
+  var ptsBoard = null, room = null, suspects = null;
   function ptsRows(list, me) {
     if (!list || !list.length) return '<div class="mut" style="font-size:13px">لسه محدش كسب نقاط مذاكرة.</div>';
     return list.map(function (r, i) { var nm = nameOf(r.uid), isMe = r.uid === me; return '<div class="blk" style="align-items:center;' + (isMe ? 'border-inline-start-color:var(--y);background:var(--hl)' : '') + '"><b class="kufi" style="min-width:26px;color:var(--yt)">' + (i + 1) + '</b><div style="flex:1"><b>' + esc(isMe ? 'أنت' : (nm || 'طالب')) + '</b></div><b class="kufi" style="color:var(--yt)">' + r.pts + ' نقطة</b></div>'; }).join('');
@@ -3571,6 +3571,7 @@ window.BP_CURR = {
     try { board = await BP.db.rpc('study_board'); lastFetch = Date.now(); } catch (e) { console.error(e); }
     try { ptsBoard = await BP.db.rpc('study_pts_board'); } catch (e) { console.error(e); }
     try { room = await BP.db.rpc('study_room'); } catch (e) { console.error(e); }
+    if (BP.isAdmin) { try { suspects = await BP.db.rpc('study_suspects'); } catch (e) { suspects = null; } }
     busy = false; if (BP.route() === 'study') BP.rerender(); else paint();
   }
   var lastPing = 0;
@@ -3813,8 +3814,14 @@ window.BP_CURR = {
   BP.screens.study = function () {
     var s = st(), me = BP.user.uid, b = board, m = (b && b.me) || { today: 0, week: 0, ptsToday: 0, pts: 0, streak: 0 };
     var live = (room && room.live) || (b && b.live) || [], names = [];
-    var h = '<h2 class="title">غرفة المذاكرة</h2><p class="mut">الغرفة مفتوحة 24 ساعة. اختار مدة مذاكرتك وابدأ، والتايمر بيفضل شغال وإنت بتتنقل في المنصة أو بتسمع المحاضرة في تاب تاني. الوقت بيتحسب طول ما المنصة مفتوحة في المتصفح، ويقف لو قفلتها أو قفلت الموبايل. نقطة كل 10 دقايق (حد أقصى ' + MAXP + ' نقطة في اليوم).</p>';
+    var h = '<h2 class="title">غرفة المذاكرة</h2><p class="mut">الغرفة مفتوحة 24 ساعة. اختار مدة مذاكرتك وابدأ، والتايمر بيفضل شغال وإنت بتتنقل في المنصة أو بتسمع المحاضرة في تاب تاني. الوقت بيتحسب من ساعتك الفعلية حتى لو قفلت التطبيق ورجعت، وبيتقص عند ٦ ساعات للجلسة الواحدة. نقطة كل 10 دقايق (حد أقصى ' + MAXP + ' نقطة في اليوم).</p>';
     h += '<div class="card"><div class="row" style="text-align:center">' + BP.stat(live.length, 'بيذاكروا دلوقتي', 'var(--yt)') + BP.stat(mm(m.today), 'مذاكرة النهاردة') + BP.stat(m.ptsToday + '/' + MAXP, 'نقاط النهاردة') + '</div>' + '</div>';
+    if (BP.isAdmin && suspects && ((suspects.days || []).length || (suspects.open || []).length)) {
+      h += '<div class="card" style="border-color:var(--red)"><b style="color:var(--red)">جلسات غير طبيعية (للأدمن)</b><div class="mut" style="font-size:12px;margin:6px 0">أيام فوق ٨ ساعات، أو جلسات مفتوحة من أكتر من ٣ ساعات.</div>';
+      (suspects.days || []).forEach(function (x) { h += '<div class="blk"><div style="flex:1"><b>' + esc(nameOf(x.uid) || x.uid.slice(0, 8)) + '</b><span class="n">' + esc(x.day) + ' · ' + mm(x.sec) + '</span></div></div>'; });
+      (suspects.open || []).forEach(function (x) { h += '<div class="blk"><div style="flex:1"><b>' + esc(nameOf(x.uid) || x.uid.slice(0, 8)) + '</b><span class="n">جلسة مفتوحة · ' + mm(x.mins * 60) + '</span></div></div>'; });
+      h += '</div>';
+    }
     h += wkBoardHtml();
     h += '<div class="card"><h3>في الغرفة دلوقتي</h3>' + (live.length ? live.map(function (x) { var mine = x.uid === me, nm = mine ? 'أنت' : (nameOf(x.uid) || 'طالب'); return '<div class="blk" style="align-items:center"><span style="width:9px;height:9px;border-radius:50%;background:var(--grn);display:inline-block;margin-inline-end:8px"></span><div style="flex:1"><b>' + esc(nm) + '</b><div class="mut" style="font-size:12px">' + esc(x.subj || 'عام') + (x.lec ? ' - محاضرة ' + x.lec : '') + '</div></div><span class="mut">النهاردة ' + mm(x.today || 0) + '</span></div>'; }).join('') : '<div class="mut" style="font-size:13px">مفيش حد بيذاكر دلوقتي. ابدأ إنت.</div>') + '<div class="mut" style="font-size:12px;margin-top:6px">الأسماء بتظهر لمن اختار يظهر اسمه، والباقي طالب.</div></div>';
     if (afterDua && !run) h += BP.duaBox(2);
