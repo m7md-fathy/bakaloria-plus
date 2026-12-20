@@ -5550,6 +5550,9 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
   };
   BP.campSpec = function () {
     var cfg = BP.campCfg(), S = BP.S || {};
+    var own = String(S.spec || '').trim();
+    if (own && own !== 'لغة أجنبية ثانية') return own;
+    if (own === 'لغة أجنبية ثانية' && S.lang) return 'اللغة ' + S.lang;
     if (cfg.spec[S.track]) return cfg.spec[S.track];
     var subs = (S.subjects || []).map(function (x) { return x.n; });
     for (var i = 0; i < subs.length; i++) if (FIXED.indexOf(subs[i]) < 0) return subs[i];
@@ -5677,7 +5680,7 @@ var TPL=[{"n":1,"wd":"السبت","dt":"19 ديسمبر","q":"بداية الق�
     if (BP.isAdmin) {
       var cfg = BP.campCfg();
       h += '<div class="card" style="border-color:var(--yt)"><b style="color:var(--yt)">إعدادات الأدمن</b>' +
-        '<div class="mut" style="font-size:13px;margin:6px 0">مادة التخصص لكل مسار + عدد محاضرات المواد اللي ملهاش محتوى (سطر لكل مادة: كيمياء:12) + مدة المحاضرة التقديرية بالدقايق.</div>';
+        '<div class="mut" style="font-size:13px;margin:6px 0">مادة التخصص لكل مسار بتتطبق لما الطالب ميكونش حدد مادة تخصصه بنفسه. وتحتها عدد محاضرات المواد اللي ملهاش محتوى (سطر لكل مادة: كيمياء:12) + مدة المحاضرة التقديرية بالدقايق.</div>';
       TRACKS.forEach(function (t) {
         h += '<label class="f">' + t[1] + '</label><input type="text" id="ccS_' + t[0] + '" value="' + BP.esc(cfg.spec[t[0]] || '') + '" placeholder="مثال: علم النفس">';
       });
