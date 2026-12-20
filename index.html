@@ -2570,7 +2570,13 @@ return { id: id, ex: ex, run: r };
 }
 
 BP.screens.examview = function () {
-var id = param(), c = ensure(id);
+var id = param(), ex0 = byId('exams', id);
+/* امتحان بنك الأسئلة (من غير html): يتفتح في وضع الحل على صفحة الامتحانات، عشان اللينك المباشر يشتغل */
+if (ex0 && !ex0.html) {
+  if (BP._qsOpen !== id) { BP._qsOpen = id; setTimeout(function () { try { A.exStart(id); BP.go('exams'); } catch (e) { console.error(e); } }, 40); }
+  return '<h2 class="title">' + esc(ex0.title) + '</h2><div class="card mut">بيفتح…</div>';
+}
+var c = ensure(id);
 if (!c) return '<h2 class="title">الامتحان</h2><div class="card mut">الامتحان مش موجود.</div>' + back('exams');
 cur = c;
 if (c.done) { cur = null; return resultCard(c.ex, c.done); }
