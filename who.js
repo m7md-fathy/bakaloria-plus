@@ -16,6 +16,7 @@
     return { name: (s.name || DEF.name), project: (s.project || DEF.project), line: (s.line || DEF.line), on: s.on !== false };
   }
   BP.credits = cr;
+  var SOC = { yt: 'https://youtube.com/@m7mdfathy-000', fb: 'https://www.facebook.com/share/19DWYMme79/' };
   BP.screens.who = function () {
     var c = cr();
     return '<div class="card" style="max-width:520px;margin:18px auto;text-align:center">' +
@@ -23,6 +24,14 @@
       '<h2 class="title" style="margin:10px 0 6px">' + esc(c.name) + '</h2>' +
       '<div class="mut" style="font-size:15px">' + esc(c.project) + '</div>' +
       '<div style="margin:16px 0 4px;line-height:1.9">' + esc(c.line) + '</div>' +
+      '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">' +
+      '<a href="' + SOC.yt + '" target="_blank" rel="noopener" class="kufi" style="display:inline-flex;align-items:center;gap:7px;background:#0b0b0b;color:var(--yt);border:1px solid var(--yt);border-radius:999px;padding:7px 15px;font-size:13px;text-decoration:none;line-height:1">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 12s0-3.5-.45-5.17a2.9 2.9 0 0 0-2.04-2.06C18.85 4.3 12 4.3 12 4.3s-6.85 0-8.51.47a2.9 2.9 0 0 0-2.04 2.06C1 8.5 1 12 1 12s0 3.5.45 5.17a2.9 2.9 0 0 0 2.04 2.06C5.15 19.7 12 19.7 12 19.7s6.85 0 8.51-.47a2.9 2.9 0 0 0 2.04-2.06C23 15.5 23 12 23 12zM9.9 15.4V8.6l5.9 3.4-5.9 3.4z"/></svg>' +
+      'يوتيوب</a>' +
+      '<a href="' + SOC.fb + '" target="_blank" rel="noopener" class="kufi" style="display:inline-flex;align-items:center;gap:7px;background:#0b0b0b;color:var(--yt);border:1px solid var(--yt);border-radius:999px;padding:7px 15px;font-size:13px;text-decoration:none;line-height:1">' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.45 2.89h-2.33v6.99A10 10 0 0 0 22 12z"/></svg>' +
+      'فيسبوك</a>' +
+      '</div>' +
       '<div style="margin-top:22px"><button class="btn" onclick="A.whoDone()">يلا نبدأ</button></div></div>';
   };
 
