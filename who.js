@@ -70,11 +70,11 @@
       '<li>اكتب الرقم <b>' + SUB.cash + '</b>.</li>' +
       '<li>اكتب المبلغ <b>' + SUB.price + ' جنيه</b> وأكد العملية.</li>' +
       '<li>خد <b>سكرين شوت</b> للتحويل من الرسالة أو من التطبيق.</li>' +
-      '<li>اكتب اسمك هنا زي ما هو مسجل، ارفع الصورة، واضغط «بعت التحويل».</li></ol></div>';
+      '<li>اكتب رقم الموبايل المسجل بيه على المنصة، ارفع الصورة، واضغط «بعت التحويل».</li></ol></div>';
     h += '<div class="card"><h3 style="margin-bottom:6px">بعت التحويل</h3>' +
-      (s.req ? '<div class="hint">وصلنا طلبك' + (s.req.name ? ' باسم <b>' + esc(s.req.name) + '</b>' : '') + ' يوم ' + fmt(s.req.ts) + '. الإدارة بتراجع الصورة وبتفعّل الاشتراك.</div>' : '') +
-      '<label class="mut">الاسم زي ما هو مسجل على المنصة</label>' +
-      '<input id="subName" value="' + esc((s.req && s.req.name) || (BP.S && BP.S.name) || '') + '">' +
+      (s.req ? '<div class="hint">وصلنا طلبك' + (s.req.phone ? ' من الرقم <b>' + esc(s.req.phone) + '</b>' : '') + ' يوم ' + fmt(s.req.ts) + '. الإدارة بتراجع الصورة وبتفعّل الاشتراك.</div>' : '') +
+      '<label class="mut">رقم الموبايل اللي مسجل بيه على المنصة</label>' +
+      '<input id="subPhone" inputmode="tel" value="' + esc((s.req && s.req.phone) || (BP.S && BP.S.phone) || '') + '">' +
       '<label class="mut" style="margin-top:10px;display:block">صورة التحويل (سكرين شوت)</label>' +
       '<input id="subShot" type="file" accept="image/*">' +
       '<div style="margin-top:12px"><button class="btn" onclick="A.subReq()">بعت التحويل</button></div>' +
@@ -106,13 +106,13 @@
   }
 
   A.subReq = function () {
-    var nm = document.getElementById('subName'), fi = document.getElementById('subShot');
-    var name = nm ? String(nm.value || '').trim() : '';
-    if (!name) { alert('اكتب اسمك زي ما هو مسجل'); return; }
+    var ph = document.getElementById('subPhone'), fi = document.getElementById('subShot');
+    var phone = ph ? String(ph.value || '').replace(/[^0-9]/g, '') : '';
+    if (!phone || phone.length < 10) { alert('اكتب رقم الموبايل المسجل بيه على المنصة'); return; }
     var f = fi && fi.files && fi.files[0];
     if (!f) { alert('ارفع صورة التحويل الأول'); return; }
     BP.S.sub = BP.S.sub || {};
-    BP.S.sub.req = { name: name, ts: Date.now(), amount: SUB.price, img: '' };
+    BP.S.sub.req = { phone: phone, ts: Date.now(), amount: SUB.price, img: '' };
     BP.save();
     compress(f, function (data) {
       if (!data) { alert('الصورة مش مقروءة، جرب صورة تانية'); return; }
@@ -245,9 +245,12 @@
       var st = act && act.end > now ? 'active' : 'free';
       var req = (d.sub || {}).req || null;
       var thumb = req && req.img ? '<img alt="" src="' + req.img + '" onclick="A.subImg(\'' + uid + '\')" style="width:54px;height:54px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid var(--k4)">' : (req ? '<span class="mut">بدون صورة</span>' : '—');
-      h += '<tr style="border-top:1px solid var(--k4)"><td style="padding:6px">' + esc(d.name) + (d.phone ? '<div class="mut" style="font-size:11px">' + esc(d.phone) + '</div>' : '') + '</td>' +
+            var accPhone = String(d.phone || '').replace(/[^0-9]/g, ''), reqPhone = req ? String(req.phone || '').replace(/[^0-9]/g, '') : '';
+      var mismatch = !!(req && reqPhone && accPhone && reqPhone !== accPhone);
+      var thumb = req && req.img ? '<img alt="" src="' + req.img + '" onclick="A.subImg(\'' + uid + '\')" style="width:54px;height:54px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid var(--k4)">' : (req ? '<span class="mut">بدون صورة</span>' : '—');
+      h += '<tr style="border-top:1px solid var(--k4)' + (mismatch ? ';background:rgba(232,90,75,.12)' : '') + '"><td style="padding:6px">' + esc(d.name) + (d.phone ? '<div class="mut" style="font-size:11px">' + esc(d.phone) + '</div>' : '') + '</td>' +
         '<td style="padding:6px">' + badge(st) + '</td>' +
-        '<td style="padding:6px">' + thumb + (req ? '<div class="mut" style="font-size:11px">' + esc(req.name || '') + '<br>' + fmt(req.ts) + '</div>' : '') + '</td>' +
+        '<td style="padding:6px">' + thumb + (req ? '<div style="font-size:11px;margin-top:2px">' + (mismatch ? '<b style="color:#e85a4b">⚠ رقم مختلف: ' + esc(reqPhone) + '</b>' : '<span class="mut">' + esc(reqPhone || '') + '</span>') + '<div class="mut" style="font-size:11px">' + fmt(req.ts) + '</div></div>' : '') + '</td>' +
         '<td style="padding:6px">' + (act ? fmt(act.end) : '—') + '</td>' +
         '<td style="padding:6px"><button class="btn sm" onclick="A.subAct(\'' + uid + '\')">فعّل</button></td></tr>';
     });
@@ -307,6 +310,8 @@
       var h = _home.apply(BP, arguments);
       h = stripCard(h, 'امتحان النهاردة');
       h = stripCard(h, 'مهمة اليوم');
+      h = stripCard(h, 'فيديو الأسبوع');
+      h = stripCard(h, 'tag y">معسكر');
       return h;
     };
     if (_homeAfter) BP.screens.home.after = _homeAfter;
