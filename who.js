@@ -68,7 +68,6 @@
     h += '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><b>حالتك</b>' + badge(s.st) + '</div>' +
       '<div class="mut" style="margin-top:8px">' + statusLine(s) + '</div></div>';
     h += '<div class="card"><h3 style="margin-bottom:6px">الخطة</h3>' +
-      '<div>• <b>أول شهر مجاني للكل</b> من أول ما تسجل، من غير أي طلب.</div>' +
       '<div style="margin-top:6px">• بعد كده <b>' + SUB.price + ' جنيه لمدة شهرين</b>.</div>' +
       '<div class="mut" style="margin-top:8px;font-size:12px">التحصيل على فودافون كاش فقط.</div>' +
       '<div class="mut" style="margin-top:4px;font-size:12px">التحويل غير قابل للاسترداد.</div>' +
@@ -634,7 +633,7 @@
     return '<div class="card" style="text-align:center;margin-bottom:14px">' +
       '<div class="kufi" style="color:var(--yt);font-size:13px;letter-spacing:1px">بكالوريا بلس | ذاكر صح</div>' +
       '<h2 class="title" style="margin:8px 0 6px">ذاكر صح، ووصل للي إنت عايزه</h2>' +
-      '<div class="mut" style="line-height:1.9">امتحانات وملخصات ومتابعة لكل اللي بتذاكره — وأول شهر مجاني.</div>' +
+      '<div class="mut" style="line-height:1.9">امتحانات وملخصات ومتابعة لكل اللي بتذاكره.</div>' +
       '<div style="display:flex;gap:8px;justify-content:center;margin:14px 0 2px;flex-wrap:wrap">' +
         '<div class="hint" style="flex:1;min-width:86px;text-align:center"><b style="font-size:20px;color:var(--yt)">' + n(s.exams) + '</b><div class="mut" style="font-size:12px">امتحان</div></div>' +
         '<div class="hint" style="flex:1;min-width:86px;text-align:center"><b style="font-size:20px;color:var(--yt)">' + n(s.summaries) + '</b><div class="mut" style="font-size:12px">ملخص</div></div>' +
