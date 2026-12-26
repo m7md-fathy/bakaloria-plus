@@ -412,4 +412,189 @@
   };
   BP.screens.teams.reload = function () { TM.board = null; BP.rerender(); };
 
+
+  /* ================= AI: «اشرحلي» في الامتحان + اقتراح تصحيح المقالي ================= */
+  function aiCfg() { var c = window.BP_CONFIG || {}; return { url: String(c.supabaseUrl || '').replace(/\/$/, ''), anon: c.supabaseAnonKey || '' }; }
+  function aiTok() { try { var s = JSON.parse(localStorage.getItem('bp:sb') || 'null'); return (s && s.access_token) || ''; } catch (e) { return ''; } }
+  async function aiCall(body) {
+    var c = aiCfg(), t = aiTok();
+    if (!c.url || !t) return { ok: false, status: 401, j: {} };
+    try {
+      var r = await fetch(c.url + '/functions/v1/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: c.anon, Authorization: 'Bearer ' + t },
+        body: JSON.stringify(body)
+      });
+      var j = null; try { j = await r.json(); } catch (e) {}
+      return { ok: r.ok, status: r.status, j: j || {} };
+    } catch (e) { return { ok: false, status: 0, j: {} }; }
+  }
+  function aiChip(label, fn) {
+    var b = document.createElement('button');
+    b.className = 'chip';
+    b.style.cssText = 'margin-top:8px;font-size:12px;opacity:.9';
+    b.textContent = label; b.onclick = fn;
+    return b;
+  }
+  function aiNote(el, text, cls) {
+    var d = document.createElement('div');
+    d.className = 'hint' + (cls ? ' ' + cls : '');
+    d.style.cssText = 'margin-top:8px;font-size:13px;line-height:1.9;white-space:pre-wrap';
+    d.textContent = text;
+    el.appendChild(d);
+    return d;
+  }
+  function aiExamButtons() {
+    var ons = document.querySelectorAll('.opt.on');
+    Array.prototype.forEach.call(ons, function (b) {
+      var card = b.closest ? b.closest('.card') : null;
+      if (!card || card.querySelector('.ai-ex')) return;
+      var m = (b.getAttribute('onclick') || '').match(/A\.exA\('([^']+)'/);
+      if (!m) return;
+      var btns = card.querySelectorAll('.opt'), pick = -1, opts = [];
+      Array.prototype.forEach.call(btns, function (x, i) { if (x === b) pick = i; var bb = x.querySelector('b'); opts.push(((bb || x).textContent || '').trim()); });
+      var ds = card.querySelectorAll('div[style*="white-space:pre-wrap"]');
+      var qd = ds.length ? (ds[0].textContent || '').trim() : '';
+      if (!qd) return;
+      var btn = aiChip('اشرحلي', async function () {
+        if (btn.getAttribute('data-busy')) return;
+        btn.setAttribute('data-busy', '1'); btn.textContent = 'بيجهز الشرح...';
+        var r = await aiCall({ kind: 'explain', q: qd, opts: opts, pick: pick });
+        btn.removeAttribute('data-busy'); btn.textContent = 'اشرحلي';
+        if (r.ok && r.j && r.j.text) { aiNote(card, r.j.text); btn.remove(); }
+        else if (r.status === 429) { aiNote(card, 'وصلت حد النهاردة، ارجع بكرة.', 'ai-limit'); }
+        else { aiNote(card, 'الشرح مش جاهز دلوقتي، جرّب تاني بعد شوية.', 'ai-limit'); }
+      });
+      btn.className += ' ai-ex';
+      card.appendChild(btn);
+    });
+  }
+  function aiGradeButtons() {
+    var ins = document.querySelectorAll('input[id^="gs_"]');
+    Array.prototype.forEach.call(ins, function (inp) {
+      var m = (inp.id || '').match(/^gs_(.+)_(\d+)$/);
+      if (!m) return;
+      var block = inp.closest ? inp.closest('div[style*="margin-top:10px"]') : null;
+      if (!block || block.querySelector('.ai-gr')) return;
+      var row = inp.closest('.row') || inp.parentNode;
+      var max = +inp.getAttribute('max') || 1, qd = '', an = '', md = '';
+      var pres = block.querySelectorAll('div[style*="white-space:pre-wrap"]');
+      if (pres.length) qd = (pres[0].textContent || '').trim();
+      Array.prototype.forEach.call(block.querySelectorAll('.hint'), function (h) {
+        var t = (h.textContent || '').trim();
+        if (/^الإجابة النموذجية/.test(t)) md = t.replace(/^الإجابة النموذجية:\s*/, '');
+        else if (!an) an = t;
+      });
+      var btn = aiChip('اقترح تصحيح بالـAI', async function () {
+        if (btn.getAttribute('data-busy')) return;
+        btn.setAttribute('data-busy', '1'); btn.textContent = 'بيصحح...';
+        var r = await aiCall({ kind: 'grade', q: qd, ans: an, model: md, max: max });
+        btn.removeAttribute('data-busy'); btn.textContent = 'اقترح تصحيح بالـAI';
+        if (r.ok && r.j && typeof r.j.score === 'number') {
+          inp.value = String(r.j.score);
+          inp.dispatchEvent(new Event('input', { bubbles: true }));
+          var fb = document.getElementById('gf_' + m[1] + '_' + m[2]);
+          if (fb) { fb.value = String(r.j.notes || ''); fb.dispatchEvent(new Event('input', { bubbles: true })); }
+          var note = block.querySelector('.ai-gn');
+          if (!note) { note = aiNote(block, '', 'ai-gn'); note.className = 'hint ai-gn'; }
+          note.textContent = 'اقتراح AI: ' + r.j.score + ' من ' + max + '. عدّل لو محتاج، ومش هيتحفظ غير لما تدوس «حفظ التصحيح».';
+        } else if (r.status === 403) { aiNote(block, 'الاقتراح ده للإدارة بس.', 'ai-limit'); }
+        else { aiNote(block, 'الاقتراح مش جاهز دلوقتي، جرّب تاني.', 'ai-limit'); }
+      });
+      btn.className += ' ai-gr';
+      row.parentNode.insertBefore(btn, row);
+    });
+  }
+  function aiExamShare() {
+    var h2 = document.querySelector('h2.title');
+    if (!h2 || (h2.textContent || '').indexOf('اتسلّم الامتحان') < 0) return;
+    var card = h2.nextElementSibling || document.querySelector('.card');
+    if (!card || card.querySelector('.ai-share')) return;
+    var mine = (BP.C.exam_subs || []).filter(function (r) { return r.owner === (BP.user && BP.user.uid); }).sort(function (a, b) { return (b.data.ts || 0) - (a.data.ts || 0); })[0];
+    if (!mine) return;
+    var d = mine.data || {};
+    var sc = BP.examTotal(d), mx = BP.examMax(d);
+    var txt = 'امتحان ' + (d.title || '') + ': ' + sc + ' من ' + mx + '\nبكالوريا بلس | ذاكر صح\nhttps://m7md-fathy.github.io/bakaloria-plus/';
+    var wrap = document.createElement('div');
+    wrap.className = 'ai-share';
+    wrap.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap';
+    var b1 = aiChip('شير النتيجة', async function () {
+      try {
+        if (navigator.share) { await navigator.share({ title: 'بكالوريا بلس | ذاكر صح', text: txt }); return; }
+      } catch (e) {}
+      aiCopy(txt, b1);
+    });
+    var b2 = aiChip('انسخ النتيجة', function () { aiCopy(txt, b2); });
+    b1.className += ' ai-s1'; b2.className += ' ai-s2';
+    wrap.appendChild(b1); wrap.appendChild(b2);
+    card.appendChild(wrap);
+  }
+  function aiCopy(txt, btn) {
+    var done = function () { var o = btn.textContent; btn.textContent = 'اتنسخت ✓'; setTimeout(function () { btn.textContent = o; }, 1600); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(txt).then(done, function () { prompt('انسخ النتيجة:', txt); }); return; }
+    } catch (e) {}
+    prompt('انسخ النتيجة:', txt);
+  }
+  function aiCleanBot() {
+    Array.prototype.forEach.call(document.querySelectorAll('a'), function (a) {
+      var href = a.getAttribute('href') || '', tx = (a.textContent || '');
+      if (/t\.me\/ZAKERSA7|ZAKERSA7/i.test(href) || /بوت التليجرام/.test(tx)) {
+        var box = a.parentNode;
+        a.remove();
+        if (box && box.children && box.children.length === 0 && /text-align:center/.test(box.getAttribute('style') || '')) box.remove();
+      }
+    });
+  }
+  /* منع رسم لينك البوت على شهادات الكانفس */
+  try {
+    var _ft = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t) {
+      if (typeof t === 'string' && /ZAKERSA7|t\.me\//i.test(t)) return;
+      return _ft.apply(this, arguments);
+    };
+  } catch (e) {}
+  try { if (window.BP_CONFIG) window.BP_CONFIG.botUrl = ''; } catch (e) {}
+  var _renderAI = BP.render;
+  BP.render = function () {
+    var out = _renderAI.apply(this, arguments);
+    try { setTimeout(function () { try { aiExamButtons(); aiGradeButtons(); aiExamShare(); aiCleanBot(); } catch (e) {} }, 0); } catch (e) {}
+    return out;
+  };
+
+  /* ================= رسالة قبل نهاية الشهر المجاني ================= */
+  function freeWarn() {
+    if (!BP.S || BP.isAdmin) return '';
+    var s = mySub();
+    if (s.st !== 'free' || BP.S.fwarn) return '';
+    var left = Math.ceil((s.free - Date.now()) / 86400000);
+    if (left < 0 || left > 3) return '';
+    return '<div class="card" id="fwarn"><h3 style="margin-bottom:6px">فاضل ' + (left || 0) + ' يوم ويخلص شهرك المجاني</h3>' +
+      '<div class="mut" style="line-height:1.9">بعد كده ليدربورد المشتركين وجديد المنصة هيقفوا عليك. اشترك بـ ' + SUB.price + ' جنيه لمدة شهرين وتكمل عادي.</div>' +
+      '<div style="margin-top:10px"><button class="btn sm" onclick="A.subGo()">اشترك</button></div></div>';
+  }
+  var _homeW = BP.screens.home;
+  if (typeof _homeW === 'function') {
+    BP.screens.home = function () {
+      var h = _homeW.apply(BP, arguments), w = freeWarn();
+      if (!w) return h;
+      try { setTimeout(function () { if (document.getElementById('fwarn') && BP.S && !BP.S.fwarn) { BP.S.fwarn = Date.now(); BP.save(); } }, 0); } catch (e) {}
+      return w + h;
+    };
+  }
+
+  /* ================= لينكات القناة والمجتمع والبوت ================= */
+  var _moreL = BP.screens.more;
+  if (typeof _moreL === 'function') {
+    var _moreLAfter = _moreL.after;
+    BP.screens.more = function () {
+      var h = _moreL.apply(BP, arguments);
+      var L = [['قناة واتساب', 'https://whatsapp.com/channel/0029VbDjJwT9MF8vEobm132L'], ['مجتمع واتساب', 'https://chat.whatsapp.com/K3PTQrflJKR0LDqGHTZLpU']];
+      return h + '<div class="card" style="margin-top:14px"><h3 style="margin-bottom:4px">تابعنا</h3>' + L.map(function (x) {
+        return '<a href="' + x[1] + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none"><b>' + x[0] + '</b><span class="mut" style="font-size:12px">فتح ↗</span></a>';
+      }).join('') + '</div>';
+    };
+    if (_moreLAfter) BP.screens.more.after = _moreLAfter;
+  }
+
 })();
