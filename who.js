@@ -360,4 +360,56 @@
       return h;
     };
   }
+
+  /* ================= فرق المذاكرة: طلبات انضمام بدل الكود ================= */
+  var TM = { board: null, busy: false, msg: '' };
+  function tmFmt(x) { var m = Math.round((x || 0) / 60); return m >= 60 ? Math.floor(m / 60) + ' س ' + (m % 60) + ' د' : m + ' د'; }
+  async function tmLoad() { try { TM.board = await BP.db.rpc('team_board2'); } catch (e) { console.error(e); TM.board = { err: true }; } BP.rerender(); }
+  var TMERR = { denied: 'مش متاح.', in: 'إنت أصلاً في فريق.', nocode: 'الفريق مش موجود.', full: 'الفريق ده اكتمل (٥ أعضاء).' };
+  async function tmCall(fn, args) {
+    if (TM.busy) return; TM.busy = true; TM.msg = '';
+    try { var r = await BP.db.rpc(fn, args); if (r && r.ok === false) TM.msg = TMERR[r.e] || 'حصل خطأ.'; } catch (e) { TM.msg = 'حصل خطأ، جرّب تاني.'; }
+    TM.busy = false; await tmLoad();
+  }
+  A.tmReq = function (code) { tmCall('team_req', { code: code, myname: BP.S.name || '' }); };
+  A.tmReqCancel = function () { tmCall('team_req_cancel', {}); };
+  A.tmReqOk = function (u) { tmCall('team_req_ok', { p_u: u }); };
+  A.tmReqNo = function (u) { tmCall('team_req_no', { p_u: u }); };
+  BP.screens.teams = function () {
+    if (!TM.board) { tmLoad(); return '<h2 class="title">فرق المذاكرة</h2><div class="card mut">بيحمّل...</div>'; }
+    if (TM.board.err) return '<h2 class="title">فرق المذاكرة</h2><div class="card mut">حصل خطأ في التحميل.</div><button class="btn sm" onclick="BP.rerender()">تحديث</button>';
+    var b = TM.board, m = b.mine, h = '<h2 class="title">فرق المذاكرة</h2><p class="mut">فريق من ٣ إلى ٥ طلبة. كل أسبوع الفرق بتتنافس على متوسط وقت المذاكرة للفرد. تختار فريق وتبعتله طلب انضمام، واللي عمل الفريق يوافق أو يرفض.</p>';
+    if (TM.msg) h += '<div class="hint" style="margin-bottom:10px">' + esc(TM.msg) + '</div>';
+    if (m) {
+      h += '<div class="card"><h3>' + esc(m.name) + '</h3>' +
+        m.members.map(function (x) { return '<div class="blk"><b style="flex:1">' + esc(x.n) + (x.me ? ' (إنت)' : '') + '</b><span class="mut">' + tmFmt(x.sec) + '</span></div>'; }).join('') +
+        (m.members.length < 3 ? '<div class="mut" style="margin-top:8px;font-size:13px">محتاجين ' + (3 - m.members.length) + ' عضو كمان عشان الفريق يدخل المسابقة.</div>' : '') +
+        '<button class="btn sm ghost" style="margin-top:10px" onclick="A.tmLeave()">اخرج من الفريق</button></div>';
+      if (b.own) {
+        var rq = b.reqs || [];
+        h += '<div class="card"><h3>طلبات الانضمام</h3>' + (rq.length ? rq.map(function (r) {
+          return '<div class="blk" style="align-items:center"><b style="flex:1">' + esc(r.n) + '</b>' +
+            '<button class="btn sm" style="margin-inline-start:6px" onclick="A.tmReqOk(\'' + esc(r.u) + '\')">موافقة</button>' +
+            '<button class="btn sm ghost" style="margin-inline-start:6px" onclick="A.tmReqNo(\'' + esc(r.u) + '\')">رفض</button></div>';
+        }).join('') : '<div class="mut">مفيش طلبات دلوقتي.</div>') + '</div>';
+      }
+    } else if (b.myreq) {
+      var tn = ''; (b.teams || []).forEach(function (t) { if (t.code === b.myreq) tn = t.name; });
+      h += '<div class="card"><h3>طلبك مستني الموافقة</h3><div class="mut">بعثت طلب انضمام لفريق «' + esc(tn || b.myreq) + '» واللي عمله لسه بيراجع. أول ما يوافق هتبقى عضو.</div><button class="btn sm ghost" style="margin-top:10px" onclick="A.tmReqCancel()">ألغِ الطلب</button></div>';
+    } else {
+      h += '<div class="card"><h3>اعمل فريق</h3><input id="tmn" maxlength="30" placeholder="اسم الفريق" style="width:100%;box-sizing:border-box;padding:14px 12px;font-size:16px;min-height:48px;display:block"><button class="btn sm" style="margin-top:8px;width:100%;min-height:46px" onclick="A.tmMake()">إنشاء</button></div>';
+      var ts = (b.teams || []).filter(function (t) { return t.n < 5; });
+      h += '<div class="card"><h3>اطلب انضمام لفريق</h3>' + (ts.length ? ts.map(function (t) {
+        return '<div class="blk" style="align-items:center"><div style="flex:1"><b>' + esc(t.name) + '</b><div class="mut" style="font-size:12px">' + t.n + ' أعضاء</div></div>' +
+          '<button class="btn sm" onclick="A.tmReq(\'' + esc(t.code) + '\')">اطلب انضمام</button></div>';
+      }).join('') : '<div class="mut">لسه مفيش فرق متاحة للانضمام.</div>') + '</div>';
+    }
+    var tops = (b.tops || []).filter(function (t) { return t.n >= 3; });
+    h += '<div class="card"><h3>ترتيب الفرق الأسبوع ده</h3>' + (tops.length ? tops.map(function (t, i) {
+      return '<div class="blk"><b style="width:26px">' + (i + 1) + '</b><div style="flex:1"><b>' + esc(t.name) + (m && m.code === t.code ? ' (فريقك)' : '') + '</b><div class="mut" style="font-size:12px">' + t.n + ' أعضاء، الإجمالي ' + tmFmt(t.sec) + '</div></div><span class="mut">' + tmFmt(t.avg) + ' للفرد</span></div>';
+    }).join('') : '<div class="mut">لسه مفيش فريق مكتمل (٣ أعضاء على الأقل).</div>') + '</div><button class="btn sm ghost" onclick="BP.screens.teams.reload()">تحديث</button>';
+    return h;
+  };
+  BP.screens.teams.reload = function () { TM.board = null; BP.rerender(); };
+
 })();
