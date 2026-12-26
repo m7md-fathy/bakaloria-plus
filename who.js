@@ -444,31 +444,44 @@
     el.appendChild(d);
     return d;
   }
-  function aiExamButtons() {
-    var ons = document.querySelectorAll('.opt.on');
-    Array.prototype.forEach.call(ons, function (b) {
-      var card = b.closest ? b.closest('.card') : null;
-      if (!card || card.querySelector('.ai-ex')) return;
-      var m = (b.getAttribute('onclick') || '').match(/A\.exA\('([^']+)'/);
-      if (!m) return;
-      var btns = card.querySelectorAll('.opt'), pick = -1, opts = [];
-      Array.prototype.forEach.call(btns, function (x, i) { if (x === b) pick = i; var bb = x.querySelector('b'); opts.push(((bb || x).textContent || '').trim()); });
-      var ds = card.querySelectorAll('div[style*="white-space:pre-wrap"]');
-      var qd = ds.length ? (ds[0].textContent || '').trim() : '';
-      if (!qd) return;
+  function aiDoneList() {
+    var h2 = document.querySelector('h2.title');
+    if (!h2 || (h2.textContent || '').indexOf('اتسلّم الامتحان') < 0) return;
+    if (document.querySelector('.ai-qlist')) return;
+    var mine = (BP.C.exam_subs || []).filter(function (r) { return r.owner === (BP.user && BP.user.uid); }).sort(function (a, b) { return (b.data.ts || 0) - (a.data.ts || 0); })[0];
+    if (!mine) return;
+    var ex = BP.rows('exams').find(function (e) { return e._id === mine.data.exam; });
+    if (!ex) return;
+    var qs = (ex.qs || []).filter(function (q) { return q.type !== 'essay' && q.text; });
+    if (!qs.length) return;
+    var card = document.createElement('div');
+    card.className = 'card ai-qlist';
+    card.innerHTML = '<h3 style="margin-bottom:4px">شرح الأسئلة</h3><div class="mut" style="font-size:12px;margin-bottom:6px">دوس «اشرحلي» على أي سؤال تفهم ليه الإجابة الصح هي كذا.</div>';
+    qs.forEach(function (q, i) {
+      var row = document.createElement('div');
+      row.style.cssText = 'padding:10px 0;border-bottom:1px solid rgba(255,255,255,.08)';
+      var t = document.createElement('div');
+      t.style.cssText = 'font-size:14px;line-height:1.8';
+      t.textContent = (i + 1) + '. ' + q.text;
+      row.appendChild(t);
       var btn = aiChip('اشرحلي', async function () {
         if (btn.getAttribute('data-busy')) return;
         btn.setAttribute('data-busy', '1'); btn.textContent = 'بيجهز الشرح...';
-        var r = await aiCall({ kind: 'explain', q: qd, opts: opts, pick: pick });
+        var r = await aiCall({ kind: 'explain', q: q.text, opts: (q.opts || []), pick: -1 });
         btn.removeAttribute('data-busy'); btn.textContent = 'اشرحلي';
-        if (r.ok && r.j && r.j.text) { aiNote(card, r.j.text); btn.remove(); }
-        else if (r.status === 429) { aiNote(card, 'وصلت حد النهاردة، ارجع بكرة.', 'ai-limit'); }
-        else { aiNote(card, 'الشرح مش جاهز دلوقتي، جرّب تاني بعد شوية.', 'ai-limit'); }
+        if (r.ok && r.j && r.j.text) { aiNote(row, r.j.text); btn.remove(); }
+        else if (r.status === 429) { aiNote(row, 'وصلت حد النهاردة، ارجع بكرة.', 'ai-limit'); }
+        else { aiNote(row, 'الشرح مش جاهز دلوقتي، جرّب تاني بعد شوية.', 'ai-limit'); }
       });
-      btn.className += ' ai-ex';
-      card.appendChild(btn);
+      row.appendChild(btn);
+      card.appendChild(row);
     });
+    var host = h2.parentNode;
+    var anchor = document.querySelector('.ai-share');
+    if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(card, anchor.nextSibling);
+    else if (host) host.insertBefore(card, h2.nextSibling ? h2.nextSibling.nextSibling : null);
   }
+
   function aiGradeButtons() {
     var ins = document.querySelectorAll('input[id^="gs_"]');
     Array.prototype.forEach.call(ins, function (inp) {
@@ -558,7 +571,7 @@
   var _renderAI = BP.render;
   BP.render = function () {
     var out = _renderAI.apply(this, arguments);
-    try { setTimeout(function () { try { aiExamButtons(); aiGradeButtons(); aiExamShare(); aiCleanBot(); } catch (e) {} }, 0); } catch (e) {}
+    try { setTimeout(function () { try { aiGradeButtons(); aiExamShare(); aiDoneList(); aiCleanBot(); } catch (e) {} }, 0); } catch (e) {}
     return out;
   };
 
@@ -595,6 +608,36 @@
       }).join('') + '</div>';
     };
     if (_moreLAfter) BP.screens.more.after = _moreLAfter;
+  }
+
+
+  /* ================= صفحة تعريفية قبل التسجيل ================= */
+  var ST = { s: null, asked: false };
+  async function stLoad() {
+    try { ST.s = await BP.db.rpc('public_stats'); } catch (e) { ST.s = null; }
+    BP.rerender();
+  }
+  function introHtml() {
+    if (!ST.asked) { ST.asked = true; stLoad(); }
+    var s = ST.s || {}, n = function (x) { return (x == null ? '—' : String(x)); };
+    return '<div class="card" style="text-align:center;margin-bottom:14px">' +
+      '<div class="kufi" style="color:var(--yt);font-size:13px;letter-spacing:1px">بكالوريا بلس | ذاكر صح</div>' +
+      '<h2 class="title" style="margin:8px 0 6px">ذاكر صح، ووصل للي إنت عايزه</h2>' +
+      '<div class="mut" style="line-height:1.9">امتحانات وملخصات ومتابعة لكل اللي بتذاكره — وأول شهر مجاني.</div>' +
+      '<div style="display:flex;gap:8px;justify-content:center;margin:14px 0 2px;flex-wrap:wrap">' +
+        '<div class="hint" style="flex:1;min-width:86px;text-align:center"><b style="font-size:20px;color:var(--yt)">' + n(s.exams) + '</b><div class="mut" style="font-size:12px">امتحان</div></div>' +
+        '<div class="hint" style="flex:1;min-width:86px;text-align:center"><b style="font-size:20px;color:var(--yt)">' + n(s.summaries) + '</b><div class="mut" style="font-size:12px">ملخص</div></div>' +
+        '<div class="hint" style="flex:1;min-width:86px;text-align:center"><b style="font-size:20px;color:var(--yt)">' + n(s.students) + '</b><div class="mut" style="font-size:12px">طالب</div></div>' +
+      '</div>' +
+      '<button class="btn" style="width:100%;margin-top:14px" onclick="A.introGo()">ابدأ مجانًا</button></div>';
+  }
+  A.introGo = function () {
+    try { A.lmode('up'); } catch (e) {}
+    setTimeout(function () { var el = document.getElementById('lph'); if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {} el.focus(); } }, 80);
+  };
+  var _login = BP.screens.login;
+  if (typeof _login === 'function') {
+    BP.screens.login = function () { return introHtml() + _login.apply(BP, arguments); };
   }
 
 })();
