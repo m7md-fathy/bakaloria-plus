@@ -279,4 +279,36 @@
     BP.db.put('settings', 'credits', d).then(function () { alert('اتحفظ'); return BP.loadCol('settings'); })
       .then(function () { BP.rerender(); }).catch(function (e) { alert('الحفظ فشل: ' + e.message); });
   };
+
+  /* ================= إخفاء كارت «امتحان النهاردة» و«مهمة اليوم» من الرئيسية =================
+     إخفاء عرض بس — مفيش أي مسح لداتا أو امتحانات أو خطط. */
+  BP.todayTask = function () { return null; };
+  function stripCard(html, marker) {
+    try {
+      var idx = html.indexOf(marker);
+      if (idx < 0) return html;
+      var start = html.lastIndexOf('<div class="card', idx);
+      if (start < 0) return html;
+      var i = start, depth = 0, guard = 0;
+      while (i < html.length && guard++ < 100000) {
+        var open = html.indexOf('<div', i), close = html.indexOf('</div>', i);
+        if (close < 0) return html;
+        if (open >= 0 && open < close) { depth++; i = open + 4; }
+        else { depth--; i = close + 6; if (depth === 0) break; }
+      }
+      return html.slice(0, start) + html.slice(i);
+    } catch (e) { return html; }
+  }
+  BP._stripCard = stripCard;
+  var _home = BP.screens.home;
+  if (typeof _home === 'function') {
+    var _homeAfter = _home.after;
+    BP.screens.home = function () {
+      var h = _home.apply(BP, arguments);
+      h = stripCard(h, 'امتحان النهاردة');
+      h = stripCard(h, 'مهمة اليوم');
+      return h;
+    };
+    if (_homeAfter) BP.screens.home.after = _homeAfter;
+  }
 })();
