@@ -286,11 +286,12 @@
   /* ================= إخفاء كارت «امتحان النهاردة» و«مهمة اليوم» من الرئيسية =================
      إخفاء عرض بس — مفيش أي مسح لداتا أو امتحانات أو خطط. */
   BP.todayTask = function () { return null; };
-  function stripCard(html, marker) {
+  function stripCard(html, marker, openTok) {
     try {
+      openTok = openTok || '<div class="card';
       var idx = html.indexOf(marker);
       if (idx < 0) return html;
-      var start = html.lastIndexOf('<div class="card', idx);
+      var start = html.lastIndexOf(openTok, idx);
       if (start < 0) return html;
       var i = start, depth = 0, guard = 0;
       while (i < html.length && guard++ < 100000) {
@@ -315,5 +316,39 @@
       return h;
     };
     if (_homeAfter) BP.screens.home.after = _homeAfter;
+  }
+
+  /* ================= إخفاء «مواعيد المحاضرات والواجبات» من الواجهة (بدون أي حذف) ================= */
+  BP.schedPrompt = function () { return ''; };
+  BP.cuHome = function () { return ''; };
+  var _wk = BP.screens.weekly;
+  if (typeof _wk === 'function') {
+    BP.screens.weekly = function () {
+      var h = _wk.apply(BP, arguments);
+      return stripCard(h, 'المحاضرات والواجبات الجديدة');
+    };
+  }
+  var _ss = BP.screens.schedsetup;
+  if (typeof _ss === 'function') {
+    BP.screens.schedsetup = function () { try { BP.go('home'); } catch (e) {} return ''; };
+  }
+
+  /* ================= الإشعارات: «تمام» يقفلها نهائيًا على الجهاز ================= */
+  function nfKey() { return 'bp_nf:' + ((BP.user && BP.user.uid) || ''); }
+  function nfSet() { try { return JSON.parse(localStorage.getItem(nfKey()) || '{}'); } catch (e) { return {}; } }
+  function nfAdd(id) { var x = nfSet(); x[id] = 1; try { localStorage.setItem(nfKey(), JSON.stringify(x)); } catch (e) {} }
+  var _nr = A.notifRead;
+  A.notifRead = function (id) { nfAdd(id); if (_nr) return _nr.apply(this, arguments); };
+  var _ann = A.annSeen;
+  A.annSeen = function (id, ts) { if (_ann) return _ann.apply(this, arguments); };
+
+  /* شبكة أمان: أي إشعار اتقفل مايتعرضش تاني حتى لو الحفظ على السيرفر فشل */
+  var _homeX = BP.screens.home;
+  if (typeof _homeX === 'function') {
+    BP.screens.home = function () {
+      var h = _homeX.apply(BP, arguments), seen = nfSet();
+      Object.keys(seen).forEach(function (id) { h = stripCard(h, "A.notifRead('" + id + "')", '<div class="hint'); });
+      return h;
+    };
   }
 })();
