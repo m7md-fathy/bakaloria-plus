@@ -70,7 +70,9 @@
     h += '<div class="card"><h3 style="margin-bottom:6px">الخطة</h3>' +
       '<div>• <b>أول شهر مجاني للكل</b> من أول ما تسجل، من غير أي طلب.</div>' +
       '<div style="margin-top:6px">• بعد كده <b>' + SUB.price + ' جنيه لمدة شهرين</b>.</div>' +
-      '<div class="mut" style="margin-top:8px;font-size:12px">التحصيل على فودافون كاش فقط.</div></div>';
+      '<div class="mut" style="margin-top:8px;font-size:12px">التحصيل على فودافون كاش فقط.</div>' +
+      '<div class="mut" style="margin-top:4px;font-size:12px">التحويل غير قابل للاسترداد.</div>' +
+      '<div class="mut" style="margin-top:2px;font-size:12px">هيتفعّل خلال ٢٤ ساعة.</div></div>';
     h += '<div class="card"><h3 style="margin-bottom:6px">التحويل على فودافون كاش</h3>' +
       '<div style="font-size:20px;letter-spacing:1px;margin:6px 0 12px"><b>' + SUB.cash + '</b></div>' +
       '<ol style="margin:0;padding-inline-start:20px;line-height:2">' +
@@ -221,6 +223,15 @@
     var rec = { title: 'تم تفعيل اشتراكك', body: 'اشتراكك شغال لحد ' + fmt(end.getTime()) + '. بالتوفيق.', kind: 'sub', uid: uid, start: start, end: end.getTime(), ts: start, read: false };
     try {
       await BP.db.put('notifs', 'sub:' + uid + ':' + start, rec, uid);
+      /* بعد التفعيل نشيل صورة التحويل من ريكورد الطالب عشان الإدارة تفضل خفيفة */
+      try {
+        var pr = await BP.db.get('profile', uid);
+        if (pr && pr.data && pr.data.sub && pr.data.sub.req && pr.data.sub.req.img) {
+          pr.data.sub.req.img = null;
+          if (pr.data.sub.req.done == null) pr.data.sub.req.done = start;
+          await BP.db.put('profile', uid, pr.data, uid);
+        }
+      } catch (e2) { console.error('img clear', e2); }
       alert('اتفعّل');
       await BP.loadCol('notifs');
       A.subList();
@@ -527,7 +538,7 @@
     if (!mine) return;
     var d = mine.data || {};
     var sc = BP.examTotal(d), mx = BP.examMax(d);
-    var txt = 'امتحان ' + (d.title || '') + ': ' + sc + ' من ' + mx + '\nبكالوريا بلس | ذاكر صح\nhttps://m7md-fathy.github.io/bakaloria-plus/';
+    var txt = 'امتحان ' + (d.title || '') + ': ' + sc + ' من ' + mx + '\nبكالوريا بلس | ذاكر صح\nhttps://m7md-fathy.github.io/bakaloria-plus/\nالبوت: https://t.me/BakaloriaPlus_bot';
     var wrap = document.createElement('div');
     wrap.className = 'ai-share';
     wrap.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap';
@@ -552,7 +563,7 @@
   function aiCleanBot() {
     Array.prototype.forEach.call(document.querySelectorAll('a'), function (a) {
       var href = a.getAttribute('href') || '', tx = (a.textContent || '');
-      if (/t\.me\/ZAKERSA7|ZAKERSA7/i.test(href) || /بوت التليجرام/.test(tx)) {
+      if (/ZAKERSA7/i.test(href)) {
         var box = a.parentNode;
         a.remove();
         if (box && box.children && box.children.length === 0 && /text-align:center/.test(box.getAttribute('style') || '')) box.remove();
@@ -602,7 +613,7 @@
     var _moreLAfter = _moreL.after;
     BP.screens.more = function () {
       var h = _moreL.apply(BP, arguments);
-      var L = [['قناة واتساب', 'https://whatsapp.com/channel/0029VbDjJwT9MF8vEobm132L'], ['مجتمع واتساب', 'https://chat.whatsapp.com/K3PTQrflJKR0LDqGHTZLpU']];
+      var L = [['قناة واتساب', 'https://whatsapp.com/channel/0029VbDjJwT9MF8vEobm132L'], ['مجتمع واتساب', 'https://chat.whatsapp.com/K3PTQrflJKR0LDqGHTZLpU'], ['بوت تليجرام', 'https://t.me/BakaloriaPlus_bot']];
       return h + '<div class="card" style="margin-top:14px"><h3 style="margin-bottom:4px">تابعنا</h3>' + L.map(function (x) {
         return '<a href="' + x[1] + '" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none"><b>' + x[0] + '</b><span class="mut" style="font-size:12px">فتح ↗</span></a>';
       }).join('') + '</div>';
