@@ -16,7 +16,7 @@
     return { name: (s.name || DEF.name), project: (s.project || DEF.project), line: (s.line || DEF.line), on: s.on !== false };
   }
   BP.credits = cr;
-  var SOC = { yt: 'https://youtube.com/@m7mdfathy-000', fb: 'https://www.facebook.com/share/19DWYMme79/' };
+  var SOC = { fb: 'https://www.facebook.com/share/19DWYMme79/' };
   BP.screens.who = function () {
     var c = cr();
     return '<div class="card" style="max-width:520px;margin:18px auto;text-align:center">' +
@@ -25,9 +25,6 @@
       '<div class="mut" style="font-size:15px">' + esc(c.project) + '</div>' +
       '<div style="margin:16px 0 4px;line-height:1.9">' + esc(c.line) + '</div>' +
       '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px">' +
-      '<a href="' + SOC.yt + '" target="_blank" rel="noopener" class="kufi" style="display:inline-flex;align-items:center;gap:7px;background:#0b0b0b;color:var(--yt);border:1px solid var(--yt);border-radius:999px;padding:7px 15px;font-size:13px;text-decoration:none;line-height:1">' +
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23 12s0-3.5-.45-5.17a2.9 2.9 0 0 0-2.04-2.06C18.85 4.3 12 4.3 12 4.3s-6.85 0-8.51.47a2.9 2.9 0 0 0-2.04 2.06C1 8.5 1 12 1 12s0 3.5.45 5.17a2.9 2.9 0 0 0 2.04 2.06C5.15 19.7 12 19.7 12 19.7s6.85 0 8.51-.47a2.9 2.9 0 0 0 2.04-2.06C23 15.5 23 12 23 12zM9.9 15.4V8.6l5.9 3.4-5.9 3.4z"/></svg>' +
-      'يوتيوب</a>' +
       '<a href="' + SOC.fb + '" target="_blank" rel="noopener" class="kufi" style="display:inline-flex;align-items:center;gap:7px;background:#0b0b0b;color:var(--yt);border:1px solid var(--yt);border-radius:999px;padding:7px 15px;font-size:13px;text-decoration:none;line-height:1">' +
       '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12a10 10 0 1 0-11.56 9.88v-6.99H7.9V12h2.54V9.8c0-2.5 1.49-3.89 3.77-3.89 1.09 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56V12h2.78l-.45 2.89h-2.33v6.99A10 10 0 0 0 22 12z"/></svg>' +
       'فيسبوك</a>' +
@@ -59,8 +56,8 @@
   }
   function statusLine(s) {
     if (s.st === 'active') return 'اشتراكك شغال لحد ' + fmt(s.end);
-    if (s.st === 'free') return 'شهرك المجاني شغال لحد ' + fmt(s.free) + ' — وبعدها ' + SUB.price + ' جنيه لمدة شهرين.';
-    return 'الشهر المجاني خلص. جدد بـ ' + SUB.price + ' جنيه لمدة شهرين عشان تكمل.';
+    if (s.st === 'free') return 'حسابك مجاني شغال لحد ' + fmt(s.free) + ' — وبعدها ' + SUB.price + ' جنيه لمدة شهرين.';
+    return 'حسابك وقف. جدد بـ ' + SUB.price + ' جنيه لمدة شهرين عشان تكمل.';
   }
 
   BP.screens.sub = function () {
@@ -171,7 +168,7 @@
   }
   BP.screens.freelb = function () {
     var free = freeUids(), list = lbList(function (r) { return free[r.uid]; }), me = BP.user.uid;
-    var h = '<h2 class="title">ليدربورد المجانيين</h2><p class="mut" style="font-size:12px">الطلبة اللي لسه في الشهر المجاني أو ماشتركوش. الليدربورد الرئيسية للمشتركين.</p>';
+    var h = '<h2 class="title">ليدربورد المجانيين</h2><p class="mut" style="font-size:12px">الطلبة اللي لسه ماشتركوش. الليدربورد الرئيسية للمشتركين.</p>';
     if (!list.length) return h + '<div class="card mut">لسه مفيش طلبة هنا.</div>';
     h += list.slice(0, 100).map(function (r, i) {
       var av = r.photo ? '<img alt="" src="' + r.photo + '" style="width:30px;height:30px;border-radius:50%;object-fit:cover">' : '<div style="width:30px;height:30px;border-radius:50%;background:var(--k4)"></div>';
@@ -189,7 +186,7 @@
       if (s.st !== 'active') {
         return '<h2 class="title">المتصدرين</h2><div class="card" style="text-align:center">' +
           '<div class="kufi" style="color:var(--yt);margin-bottom:8px">الليدربورد الرئيسية للمشتركين</div>' +
-          '<div class="mut" style="margin-bottom:14px">' + (s.st === 'free' ? 'شهرك المجاني شغال لحد ' + fmt(s.free) + '. بعد ما تشترك هتدخل الليدربورد الرئيسية.' : 'اشترك عشان تدخل الليدربورد الرئيسية.') + '</div>' +
+          '<div class="mut" style="margin-bottom:14px">' + (s.st === 'free' ? 'حسابك مجاني شغال لحد ' + fmt(s.free) + '. بعد ما تشترك هتدخل الليدربورد الرئيسية.' : 'اشترك عشان تدخل الليدربورد الرئيسية.') + '</div>' +
           '<button class="btn" onclick="A.subGo()">اشترك</button> <button class="btn sm ghost" onclick="BP.go(\'freelb\')">ليدربورد المجانيين</button></div>';
       }
       return _arena.apply(BP, arguments);
@@ -585,15 +582,15 @@
     return out;
   };
 
-  /* ================= رسالة قبل نهاية الشهر المجاني ================= */
+  /* ================= رسالة قبل قفل الحساب ================= */
   function freeWarn() {
     if (!BP.S || BP.isAdmin) return '';
     var s = mySub();
     if (s.st !== 'free' || BP.S.fwarn) return '';
     var left = Math.ceil((s.free - Date.now()) / 86400000);
     if (left < 0 || left > 3) return '';
-    return '<div class="card" id="fwarn"><h3 style="margin-bottom:6px">فاضل ' + (left || 0) + ' يوم ويخلص شهرك المجاني</h3>' +
-      '<div class="mut" style="line-height:1.9">بعد كده ليدربورد المشتركين وجديد المنصة هيقفوا عليك. اشترك بـ ' + SUB.price + ' جنيه لمدة شهرين وتكمل عادي.</div>' +
+    return '<div class="card" id="fwarn"><h3 style="margin-bottom:6px">فاضل ' + (left || 0) + ' يوم على قفل حسابك</h3>' +
+      '<div class="mut" style="line-height:1.9">بعد كده ليدربورد المشتركين وجديد المنصة هيقفوا عليك. حسابك مجاني لحد اليوم ده — اشترك بـ ' + SUB.price + ' جنيه لمدة شهرين وتكمل عادي.</div>' +
       '<div style="margin-top:10px"><button class="btn sm" onclick="A.subGo()">اشترك</button></div></div>';
   }
   var _homeW = BP.screens.home;
